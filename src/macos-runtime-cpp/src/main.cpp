@@ -758,12 +758,10 @@ private:
         if (cls == "NSTabView") {
             auto* tw = new QTabWidget();
             tw->setDocumentMode(true);
-            tw->setStyleSheet("QTabWidget > QStackedWidget { background: transparent; }");
             int i = 1;
             for (const QJsonValue& kv : kids) {
                 QJsonObject ko = kv.toObject();
                 QWidget* page = buildWidget(ko);
-                page->setAttribute(Qt::WA_TranslucentBackground, true);
                 tw->addTab(page, ko["tab_title"].toString(QString("Tab %1").arg(i++)));
             }
             return tw;

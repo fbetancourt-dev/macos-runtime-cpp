@@ -836,8 +836,13 @@ protected:
         p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 10.0, 10.0);
         double maxV = 1.0;
         for (const auto& b : bars_) maxV = std::max(maxV, b.second);
-        double padL = 24.0, padR = 18.0, padT = 22.0, padB = 30.0;
+        double padL = 24.0, padR = 18.0, padT = 26.0, padB = 30.0;
         double plotW = std::max(40.0, w - padL - padR), plotH = std::max(40.0, h - padT - padB);
+        p.setPen(QPen(dark_ ? QColor(255, 255, 255, 16) : QColor(0, 0, 0, 14), 1.0));
+        for (int g = 0; g <= 3; ++g) {
+            double gy = padT + (plotH * g) / 3.0;
+            p.drawLine(QPointF(padL, gy), QPointF(w - padR, gy));
+        }
         double step = plotW / std::max(1, int(bars_.size()));
         double bw = std::min(44.0, step * 0.58);
         barRects_.clear();
@@ -854,6 +859,9 @@ protected:
             p.setBrush(gr);
             p.setPen(Qt::NoPen);
             p.drawRoundedRect(br, 5.0, 5.0);
+            p.setPen(dark_ ? QColor("#98a2b3") : QColor("#6e6e73"));
+            p.drawText(QRectF(bx - 12.0, by - 18.0, bw + 24.0, 16.0), Qt::AlignCenter,
+                       QString::number(int(std::round(bars_[i].second))));
             p.setPen(dark_ ? QColor("#dce2ee") : QColor("#1d1d1f"));
             p.drawText(QRectF(bx - 18.0, padT + plotH + 4.0, bw + 36.0, 18.0), Qt::AlignCenter, bars_[i].first);
         }

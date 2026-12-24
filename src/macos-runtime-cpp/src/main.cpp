@@ -251,8 +251,9 @@ private:
                 "QPushButton#primaryBtn:hover { background: #409cff; }"
                 "QPushButton#destructiveBtn { background: #ff453a; border: none; color: white; font-weight: 600; }"
                 "QPushButton#borderlessBtn { background: transparent; border: none; color: #0a84ff; font-weight: 500; padding: 5px 10px; }"
-                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
-                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #0a84ff; }"
+                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit#macDatePicker { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
+                "QDateEdit#macDatePicker::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border: none; background: transparent; }"
+                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit#macDatePicker:focus { border-color: #0a84ff; }"
                 "QComboBox#macPopupButton { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 3px 26px 3px 9px; color: #f5f5f7; font-size: 12px; }"
                 "QComboBox#macPopupButton::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 22px; border: none; }"
                 "QComboBox#macPopupButton::down-arrow { image: none; }"
@@ -261,7 +262,8 @@ private:
                 "QGroupBox { border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #9ea8ba; font-size: 11px; font-weight: 600; }"
                 "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
                 "QTabWidget::tab-bar { alignment: center; }"
-                "QTabWidget::pane { border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 10px; margin-top: 4px; }"
+                "QTabWidget::pane { background: transparent; border: none; padding: 6px 0 0 0; margin-top: 4px; }"
+                "QTabWidget > QStackedWidget { background: transparent; }"
                 "QTabBar::tab { background: transparent; color: #9ea8ba; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: rgba(255,255,255,0.16); color: #f5f7fa; font-weight: 600; }"
                 "QProgressBar { background: rgba(255,255,255,0.12); border: none; border-radius: 3px; max-height: 6px; }"
@@ -297,8 +299,9 @@ private:
                 "QPushButton#primaryBtn:hover { background: #1a88ff; }"
                 "QPushButton#destructiveBtn { background: #ff3b30; border: none; color: white; font-weight: 600; }"
                 "QPushButton#borderlessBtn { background: transparent; border: none; color: #007aff; font-weight: 500; padding: 5px 10px; }"
-                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
-                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #007aff; }"
+                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit#macDatePicker { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
+                "QDateEdit#macDatePicker::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border: none; background: transparent; }"
+                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit#macDatePicker:focus { border-color: #007aff; }"
                 "QComboBox#macPopupButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 6px; padding: 3px 26px 3px 9px; color: #1d1d1f; font-size: 12px; }"
                 "QComboBox#macPopupButton::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 22px; border: none; }"
                 "QComboBox#macPopupButton::down-arrow { image: none; }"
@@ -307,7 +310,8 @@ private:
                 "QGroupBox { border: 1px solid rgba(0,0,0,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #6e6e73; font-size: 11px; font-weight: 600; }"
                 "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
                 "QTabWidget::tab-bar { alignment: center; }"
-                "QTabWidget::pane { background: rgba(255,255,255,0.65); border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 10px; margin-top: 4px; }"
+                "QTabWidget::pane { background: transparent; border: none; padding: 6px 0 0 0; margin-top: 4px; }"
+                "QTabWidget > QStackedWidget { background: transparent; }"
                 "QTabBar::tab { background: transparent; color: #6e6e73; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.08); font-weight: 600; }"
                 "QProgressBar { background: rgba(0,0,0,0.10); border: none; border-radius: 3px; max-height: 6px; }"
@@ -509,25 +513,60 @@ private:
         }
         if (cls == "NSStepper") {
             double stepV = node["step"].toDouble(1.0);
+            QWidget* spW = nullptr;
             if (std::abs(stepV - std::round(stepV)) > 1e-6) {
                 auto* sp = new MacDoubleStepper(dark_);
                 sp->setDecimals(2);
                 sp->setSingleStep(stepV);
                 sp->setRange(node["min_val"].toDouble(0.0), node["max_val"].toDouble(100.0));
                 sp->setValue(node["value"].toDouble(node["min_val"].toDouble(0.0)));
-                return sp;
+                sp->setFixedWidth(100);
+                spW = sp;
+            } else {
+                auto* sp = new MacStepper(dark_);
+                sp->setRange(int(node["min_val"].toDouble(0)), int(node["max_val"].toDouble(999)));
+                sp->setSingleStep(std::max(1, int(stepV)));
+                sp->setValue(int(node["value"].toDouble(node["min_val"].toDouble(0))));
+                sp->setFixedWidth(100);
+                spW = sp;
             }
-            auto* sp = new MacStepper(dark_);
-            sp->setRange(int(node["min_val"].toDouble(0)), int(node["max_val"].toDouble(999)));
-            sp->setSingleStep(std::max(1, int(stepV)));
-            sp->setValue(int(node["value"].toDouble(node["min_val"].toDouble(0))));
-            return sp;
+            if (!txt.isEmpty()) {
+                auto* row = new QWidget();
+                auto* rl = new QHBoxLayout(row);
+                rl->setContentsMargins(0, 0, 0, 0);
+                rl->addWidget(new QLabel(txt));
+                rl->addStretch(1);
+                rl->addWidget(spW);
+                return row;
+            }
+            return spW;
         }
         if (cls == "NSTableView") {
             QStringList cols;
             for (const QJsonValue& cv : node["columns"].toArray()) cols << cv.toString();
             if (cols.isEmpty()) cols << "Name" << "Type" << "Status";
-            auto* tw = new QTableWidget(4, cols.size());
+            QList<QStringList> rows;
+            for (const QJsonValue& rv : node["rows"].toArray()) {
+                QStringList r;
+                for (const QJsonValue& cell : rv.toArray()) r << cell.toString();
+                if (!r.isEmpty()) rows << r;
+            }
+            if (rows.isEmpty()) {
+                if (cols == QStringList({"Property", "Value"})) {
+                    rows = {{"Titlebar", "Transparent"}, {"Runtime", "Swift 6"}, {"Mach-O", "64-bit"}, {"Constraints", "16 active"}, {"Appearance", "Aqua Light"}};
+                } else if (cols == QStringList({"ID", "Package", "Version"})) {
+                    rows = {{"1", "Alamofire", "5.9.1"}, {"2", "Kingfisher", "7.11.0"}, {"3", "Lottie", "4.4.3"}, {"4", "GRDB.swift", "6.27.0"}};
+                } else if (cols == QStringList({"Symbol", "Arch", "Size", "Status"})) {
+                    rows = {{"_swift_allocObject", "arm64", "18 KB", "Active"}, {"_objc_msgSend", "arm64", "12 KB", "Loaded"}, {"_NSApplicationMain", "arm64", "24 KB", "Active"}, {"_mh_execute_header", "universal", "48 KB", "Verified"}, {"_CFRunLoopRun", "x86_64", "96 KB", "Idle"}};
+                } else {
+                    for (int r = 0; r < 4; ++r) {
+                        QStringList row;
+                        for (const QString& c : cols) row << QString("%1 #%2").arg(c).arg(r + 1);
+                        rows << row;
+                    }
+                }
+            }
+            auto* tw = new QTableWidget(rows.size(), cols.size());
             tw->setHorizontalHeaderLabels(cols);
             tw->setShowGrid(false);
             tw->setAlternatingRowColors(true);
@@ -535,12 +574,15 @@ private:
             tw->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
             tw->horizontalHeader()->setStretchLastSection(true);
             tw->setSortingEnabled(false);
-            for (int r = 0; r < 4; ++r) {
+            for (int r = 0; r < rows.size(); ++r) {
                 for (int c = 0; c < cols.size(); ++c) {
-                    tw->setItem(r, c, new QTableWidgetItem(QString("%1 #%2").arg(cols[c]).arg(r + 1)));
+                    QString val = c < rows[r].size() ? rows[r][c] : "";
+                    tw->setItem(r, c, new QTableWidgetItem(val));
                 }
             }
             tw->setSortingEnabled(true);
+            tw->resizeColumnsToContents();
+            tw->horizontalHeader()->setStretchLastSection(true);
             tables_.append(tw);
             new OverlayScrollWatcher(tw);
             return tw;
@@ -564,6 +606,18 @@ private:
             if (lw->count() == 0) lw->addItems({"Overview", "Inspector", "Assets"});
             lw->setCurrentRow(0);
             new OverlayScrollWatcher(lw);
+            if (!txt.isEmpty()) {
+                auto* wrap = new QWidget();
+                auto* wl = new QVBoxLayout(wrap);
+                wl->setContentsMargins(0, 0, 0, 0);
+                wl->setSpacing(6);
+                auto* hdr = new QLabel(txt.toUpper());
+                hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding-left: 8px;")
+                                       .arg(dark_ ? "#8e8e93" : "#6e6e73"));
+                wl->addWidget(hdr);
+                wl->addWidget(lw, 1);
+                return wrap;
+            }
             return lw;
         }
         if (cls == "NSSwitch") {
@@ -602,7 +656,18 @@ private:
                 pb->setValue(v <= 1.0 ? int(v * 100) : int(v));
                 return pb;
             }
-            return new MacSpinner(24, dark_);
+            auto* sp = new MacSpinner(24, dark_);
+            if (!txt.isEmpty()) {
+                auto* row = new QWidget();
+                auto* rl = new QHBoxLayout(row);
+                rl->setContentsMargins(0, 0, 0, 0);
+                rl->setSpacing(8);
+                rl->addWidget(sp);
+                rl->addWidget(new QLabel(txt));
+                rl->addStretch(1);
+                return row;
+            }
+            return sp;
         }
         if (cls == "NSEditableTextField" || cls == "NSSecureTextField" || cls == "NSSearchField") {
             auto* le = new QLineEdit();
@@ -611,6 +676,15 @@ private:
             if (cls == "NSSearchField") {
                 le->setClearButtonEnabled(true);
                 le->setStyleSheet("QLineEdit { border-radius: 10px; padding: 4px 10px; }");
+                QPixmap pm(16, 16);
+                pm.fill(Qt::transparent);
+                QPainter ip(&pm);
+                ip.setRenderHint(QPainter::Antialiasing, true);
+                ip.setPen(QPen(dark_ ? QColor("#8e8e93") : QColor("#6e6e73"), 1.6));
+                ip.drawEllipse(QRectF(2.5, 2.5, 8.0, 8.0));
+                ip.drawLine(QPointF(9.5, 9.5), QPointF(13.5, 13.5));
+                ip.end();
+                le->addAction(QIcon(pm), QLineEdit::LeadingPosition);
                 connect(le, &QLineEdit::textChanged, this, [this](const QString& q) {
                     QString ql = q.trimmed().toLower();
                     for (QTableWidget* tbl : tables_) {
@@ -683,30 +757,43 @@ private:
         }
         if (cls == "NSTabView") {
             auto* tw = new QTabWidget();
+            tw->setDocumentMode(true);
+            tw->setStyleSheet("QTabWidget > QStackedWidget { background: transparent; }");
             int i = 1;
             for (const QJsonValue& kv : kids) {
                 QJsonObject ko = kv.toObject();
-                tw->addTab(buildWidget(ko), ko["tab_title"].toString(QString("Tab %1").arg(i++)));
+                QWidget* page = buildWidget(ko);
+                page->setAttribute(Qt::WA_TranslucentBackground, true);
+                tw->addTab(page, ko["tab_title"].toString(QString("Tab %1").arg(i++)));
             }
             return tw;
         }
         if (cls == "NSDatePicker") {
             auto* de = new QDateEdit(QDate::currentDate());
+            de->setObjectName("macDatePicker");
             de->setCalendarPopup(true);
             de->setDisplayFormat("dd MMM yyyy");
             de->setCalendarWidget(new MacCalendar(dark_));
-            de->setMinimumWidth(150);
+            de->setMinimumWidth(140);
             de->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-            de->setProperty("macCenter", true);
             connect(de, &QDateEdit::dateChanged, this, [this](const QDate& d) {
                 emitLog(QString("NSDatePicker -> %1").arg(d.toString(Qt::ISODate)));
             });
+            if (!txt.isEmpty()) {
+                auto* row = new QWidget();
+                auto* rl = new QHBoxLayout(row);
+                rl->setContentsMargins(0, 0, 0, 0);
+                rl->addWidget(new QLabel(txt));
+                rl->addStretch(1);
+                rl->addWidget(de);
+                return row;
+            }
+            de->setProperty("macCenter", true);
             return de;
         }
         if (cls == "NSColorWell") {
             auto* cw = new QPushButton();
             cw->setFixedSize(46, 26);
-            cw->setProperty("macCenter", true);
             auto* col = new QColor(node["color"].toString("#0a84ff"));
             if (!col->isValid()) *col = QColor("#0a84ff");
             auto applySwatch = [cw, col]() {
@@ -724,13 +811,29 @@ private:
                 }
             });
             connect(cw, &QObject::destroyed, [col]() { delete col; });
+            if (!txt.isEmpty()) {
+                auto* row = new QWidget();
+                auto* rl = new QHBoxLayout(row);
+                rl->setContentsMargins(0, 0, 0, 0);
+                rl->addWidget(new QLabel(txt));
+                rl->addStretch(1);
+                rl->addWidget(cw);
+                return row;
+            }
+            cw->setProperty("macCenter", true);
             return cw;
         }
         if (cls == "MacChartView" || cls == "Chart") {
             QVector<QPair<QString, double>> bars;
-            for (const QJsonValue& bv : node["bars"].toArray()) {
-                QJsonObject bo = bv.toObject();
-                bars.append({bo["label"].toString("Item"), bo["value"].toDouble(50.0)});
+            for (const QJsonValue& cv : node["chart_bars"].toArray()) {
+                QJsonArray ca = cv.toArray();
+                if (ca.size() >= 2) bars.append({ca[0].toString("Item"), ca[1].toDouble(0.0)});
+            }
+            if (bars.isEmpty()) {
+                for (const QJsonValue& bv : node["bars"].toArray()) {
+                    QJsonObject bo = bv.toObject();
+                    bars.append({bo["label"].toString("Item"), bo["value"].toDouble(50.0)});
+                }
             }
             if (bars.isEmpty()) {
                 bars = {{"SwiftUI", 88.0}, {"AppKit", 74.0}, {"Metal", 95.0}, {"Qt6 C++", 92.0}};
@@ -773,6 +876,31 @@ private:
             return tf;
         }
         if (cls == "NSImageView") {
+            if (txt == "NSApplicationIcon" || txt == "prism.fill") {
+                auto* iconLbl = new QLabel();
+                iconLbl->setAlignment(Qt::AlignCenter);
+                iconLbl->setFixedSize(64, 64);
+                iconLbl->setProperty("macCenter", true);
+                QPixmap pm(64, 64);
+                pm.fill(Qt::transparent);
+                QPainter ip(&pm);
+                ip.setRenderHint(QPainter::Antialiasing, true);
+                QPainterPath prism;
+                prism.moveTo(32, 6);
+                prism.quadTo(56, 26, 54, 48);
+                prism.quadTo(32, 58, 10, 48);
+                prism.quadTo(8, 26, 32, 6);
+                QLinearGradient gr(10, 8, 54, 54);
+                gr.setColorAt(0.0, QColor("#38bdf8"));
+                gr.setColorAt(0.5, QColor("#3b82f6"));
+                gr.setColorAt(1.0, QColor("#8b5cf6"));
+                ip.setBrush(gr);
+                ip.setPen(Qt::NoPen);
+                ip.drawPath(prism);
+                ip.end();
+                iconLbl->setPixmap(pm);
+                return iconLbl;
+            }
             bool isSf = node["is_sf_symbol"].toBool(false) || txt.startsWith("sf:");
             QString symName = txt.startsWith("sf:") ? txt.mid(3) : txt;
             auto* card = new QLabel(isSf ? QString("✦ %1").arg(symName.isEmpty() ? "star.fill" : symName)
@@ -804,11 +932,11 @@ private:
             auto* lbl = new QLabel(txt);
             lbl->setWordWrap(true);
             lbl->setAlignment(Qt::AlignCenter);
-            if (node["is_bold"].toBool(false)) {
-                QFont f = lbl->font();
-                f.setBold(true);
-                lbl->setFont(f);
-            }
+            QFont f = lbl->font();
+            double fsz = node["font_size"].toDouble(0.0);
+            if (fsz > 0.0) f.setPointSizeF(fsz * 0.85);
+            if (node["is_bold"].toBool(false)) f.setBold(true);
+            lbl->setFont(f);
             return lbl;
         }
 

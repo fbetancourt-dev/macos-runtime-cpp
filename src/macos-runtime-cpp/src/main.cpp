@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFrame>
+#include <QGraphicsDropShadowEffect>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -75,6 +76,11 @@ public:
 
         shell_ = new QFrame(this);
         shell_->setObjectName("macRuntimeShell");
+        auto* shadow = new QGraphicsDropShadowEffect(shell_);
+        shadow->setBlurRadius(18);
+        shadow->setOffset(0, 3);
+        shadow->setColor(QColor(0, 0, 0, 55));
+        shell_->setGraphicsEffect(shadow);
         auto* sLay = new QVBoxLayout(shell_);
         sLay->setContentsMargins(0, 0, 0, 0);
         sLay->setSpacing(0);
@@ -155,15 +161,21 @@ public:
 
         auto* bodyHost = new QWidget();
         auto* bodyLay = new QVBoxLayout(bodyHost);
-        bodyLay->setContentsMargins(14, 10, 14, 12);
+        bodyLay->setContentsMargins(22, 14, 22, 16);
         bodyLay->setSpacing(10);
 
         QJsonArray kids = rootNode["children"].toArray();
+        bool hasExpandable = false;
         for (const QJsonValue& kv : kids) {
+            QString kc = kv.toObject()["class"].toString();
+            if (kc.contains("SplitView") || kc == "NSTabView" || kc == "NSTextView" || kc == "NSScrollView") {
+                hasExpandable = true;
+            }
             QWidget* kw = buildWidget(kv.toObject());
             if (kw->property("macCenter").toBool()) bodyLay->addWidget(kw, 0, Qt::AlignHCenter);
             else bodyLay->addWidget(kw);
         }
+        if (!hasExpandable) bodyLay->setAlignment(Qt::AlignVCenter);
         sLay->addWidget(bodyHost, 1);
         outer->addWidget(shell_);
 
@@ -576,8 +588,12 @@ private:
             tw->setShowGrid(false);
             tw->setAlternatingRowColors(true);
             tw->verticalHeader()->setVisible(false);
+            tw->verticalHeader()->setDefaultSectionSize(28);
             tw->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            tw->horizontalHeader()->setHighlightSections(false);
+            tw->horizontalHeader()->setSectionsMovable(true);
             tw->horizontalHeader()->setStretchLastSection(true);
+            tw->horizontalHeader()->setSectionResizeMode(cols.size() <= 4 ? QHeaderView::Stretch : QHeaderView::Interactive);
             tw->setSortingEnabled(false);
             for (int r = 0; r < rows.size(); ++r) {
                 for (int c = 0; c < cols.size(); ++c) {
@@ -586,8 +602,9 @@ private:
                 }
             }
             tw->setSortingEnabled(true);
-            tw->resizeColumnsToContents();
-            tw->horizontalHeader()->setStretchLastSection(true);
+            int tblH = std::min(220, 34 + int(rows.size()) * 28 + 12);
+            tw->setMinimumHeight(std::min(160, tblH));
+            tw->setMaximumHeight(tblH);
             tables_.append(tw);
             new OverlayScrollWatcher(tw);
             return tw;

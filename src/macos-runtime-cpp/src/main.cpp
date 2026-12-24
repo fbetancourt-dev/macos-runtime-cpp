@@ -235,6 +235,10 @@ private:
     }
 
     void applyTheme() {
+        QPalette pal = palette();
+        pal.setColor(QPalette::Window, dark_ ? QColor("#1c1c1e") : QColor("#f2f2f7"));
+        pal.setColor(QPalette::WindowText, dark_ ? QColor("#f0f3f8") : QColor("#1d1d1f"));
+        setPalette(pal);
         if (dark_) {
             shell_->setStyleSheet(
                 "QFrame#macRuntimeShell { background: #1c1c1e; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; }"
@@ -247,7 +251,7 @@ private:
                 "QPushButton { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; padding: 5px 15px; color: #f5f7fa; font-size: 12px; font-weight: 500; }"
                 "QPushButton:hover { background: rgba(255,255,255,0.18); border-color: #0a84ff; }"
                 "QPushButton:disabled { color: #7a808c; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.08); }"
-                "QPushButton#primaryBtn { background: #0a84ff; border: none; color: white; font-weight: 600; }"
+                "QPushButton#primaryBtn { background: #0a84ff; border: 1px solid #0a84ff; color: white; font-weight: 600; }"
                 "QPushButton#primaryBtn:hover { background: #409cff; }"
                 "QPushButton#destructiveBtn { background: #ff453a; border: none; color: white; font-weight: 600; }"
                 "QPushButton#borderlessBtn { background: transparent; border: none; color: #0a84ff; font-weight: 500; padding: 5px 10px; }"
@@ -295,7 +299,7 @@ private:
                 "QPushButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.14); border-radius: 7px; padding: 5px 15px; color: #1d1d1f; font-size: 12px; font-weight: 500; }"
                 "QPushButton:hover { background: #f0f0f5; border-color: #007aff; }"
                 "QPushButton:disabled { color: #aeaeb2; background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.08); }"
-                "QPushButton#primaryBtn { background: #007aff; border: none; color: white; font-weight: 600; }"
+                "QPushButton#primaryBtn { background: #007aff; border: 1px solid #007aff; color: white; font-weight: 600; }"
                 "QPushButton#primaryBtn:hover { background: #1a88ff; }"
                 "QPushButton#destructiveBtn { background: #ff3b30; border: none; color: white; font-weight: 600; }"
                 "QPushButton#borderlessBtn { background: transparent; border: none; color: #007aff; font-weight: 500; padding: 5px 10px; }"
@@ -757,7 +761,6 @@ private:
         }
         if (cls == "NSTabView") {
             auto* tw = new QTabWidget();
-            tw->setDocumentMode(true);
             int i = 1;
             for (const QJsonValue& kv : kids) {
                 QJsonObject ko = kv.toObject();

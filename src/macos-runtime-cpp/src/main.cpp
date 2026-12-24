@@ -7,7 +7,8 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QDate>
-#include <QDateEdit>
+#include <QDateTime>
+#include <QDateTimeEdit>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
@@ -162,8 +163,8 @@ public:
 
         auto* bodyHost = new QWidget();
         auto* bodyLay = new QVBoxLayout(bodyHost);
-        bodyLay->setContentsMargins(22, 14, 22, 16);
-        bodyLay->setSpacing(10);
+        bodyLay->setContentsMargins(10, 10, 10, 10);
+        bodyLay->setSpacing(8);
 
         QJsonArray kids = rootNode["children"].toArray();
         bool hasExpandable = false;
@@ -181,9 +182,7 @@ public:
         outer->addWidget(shell_);
 
         applyTheme();
-        adjustSize();
-        resize(std::max(winW + 16, width()), std::max(winH + 36, height()));
-        emitLog(QString("Window initialized: '%1' (%2x%3) [Qt6 C++]").arg(title).arg(width()).arg(height()));
+        emitLog(QString("Window initialized: '%1' (%2x%3) [Qt6 C++]").arg(title).arg(winW).arg(winH));
     }
 
     void setAppNap(bool nap, bool deep = false) {
@@ -269,9 +268,9 @@ private:
                 "QPushButton#primaryBtn:hover { background-color: #409cff; }"
                 "QPushButton#destructiveBtn { background-color: #ff453a; border: none; color: white; font-weight: 600; }"
                 "QPushButton#borderlessBtn { background: transparent; border: none; color: #0a84ff; font-weight: 500; padding: 5px 10px; }"
-                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit#macDatePicker { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
-                "QDateEdit#macDatePicker::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border: none; background: transparent; }"
-                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit#macDatePicker:focus { border-color: #0a84ff; }"
+                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateTimeEdit#macDatePicker { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
+                "QDateTimeEdit#macDatePicker::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 18px; border: none; background: transparent; }"
+                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateTimeEdit#macDatePicker:focus { border-color: #0a84ff; }"
                 "QComboBox#macPopupButton { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 3px 26px 3px 9px; color: #f5f5f7; font-size: 12px; }"
                 "QComboBox#macPopupButton::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 22px; border: none; }"
                 "QComboBox#macPopupButton::down-arrow { image: none; }"
@@ -317,9 +316,9 @@ private:
                 "QPushButton#primaryBtn:hover { background-color: #1a88ff; }"
                 "QPushButton#destructiveBtn { background-color: #ff3b30; border: none; color: white; font-weight: 600; }"
                 "QPushButton#borderlessBtn { background: transparent; border: none; color: #007aff; font-weight: 500; padding: 5px 10px; }"
-                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit#macDatePicker { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
-                "QDateEdit#macDatePicker::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 22px; border: none; background: transparent; }"
-                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit#macDatePicker:focus { border-color: #007aff; }"
+                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateTimeEdit#macDatePicker { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
+                "QDateTimeEdit#macDatePicker::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 18px; border: none; background: transparent; }"
+                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateTimeEdit#macDatePicker:focus { border-color: #007aff; }"
                 "QComboBox#macPopupButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 6px; padding: 3px 26px 3px 9px; color: #1d1d1f; font-size: 12px; }"
                 "QComboBox#macPopupButton::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 22px; border: none; }"
                 "QComboBox#macPopupButton::down-arrow { image: none; }"
@@ -417,8 +416,8 @@ private:
             boxTitle.replace("&", "&&");
             auto* gb = new QGroupBox(boxTitle);
             auto* vl = new QVBoxLayout(gb);
-            vl->setContentsMargins(12, 12, 12, 12);
-            vl->setSpacing(8);
+            vl->setContentsMargins(10, 10, 10, 10);
+            vl->setSpacing(6);
             for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
                 if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
@@ -513,7 +512,8 @@ private:
             return sc;
         }
         if (cls == "NSPopUpButton" || cls == "NSComboBox") {
-            auto* cb = new MacPopUpButton(dark_);
+            bool isCombo = (cls == "NSComboBox");
+            auto* cb = new MacPopUpButton(dark_, isCombo);
             QStringList opts;
             for (const QJsonValue& ov : node["options"].toArray()) opts << ov.toString();
             if (opts.isEmpty() && !txt.isEmpty()) {
@@ -524,9 +524,13 @@ private:
             if (opts.isEmpty()) opts << "Option 1" << "Option 2" << "macOS 27 (Golden Gate)";
             cb->addItems(opts);
             cb->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-            cb->setMaximumWidth(320);
-            cb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-            cb->setProperty("macCenter", true);
+            if (!isCombo) {
+                cb->setMaximumWidth(320);
+                cb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+                cb->setProperty("macCenter", true);
+            } else {
+                cb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            }
             connect(cb, &QComboBox::currentTextChanged, this, [this, cls](const QString& v) {
                 emitLog(QString("%1 selected -> '%2'").arg(cls, v));
             });
@@ -652,7 +656,8 @@ private:
                 wl->setContentsMargins(0, 0, 0, 0);
                 wl->setSpacing(6);
                 auto* hdr = new QLabel(txt.toUpper());
-                hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding-left: 8px;")
+                hdr->setAlignment(Qt::AlignCenter);
+                hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding: 6px 0;")
                                        .arg(dark_ ? "#8e8e93" : "#6e6e73"));
                 wl->addWidget(hdr);
                 wl->addWidget(lw, 1);
@@ -809,14 +814,13 @@ private:
             return tw;
         }
         if (cls == "NSDatePicker") {
-            auto* de = new QDateEdit(QDate::currentDate());
+            auto* de = new QDateTimeEdit(QDateTime::currentDateTime());
             de->setObjectName("macDatePicker");
             de->setCalendarPopup(true);
-            de->setDisplayFormat("dd MMM yyyy");
+            de->setDisplayFormat("M/d/yy h:mm AP");
             de->setCalendarWidget(new MacCalendar(dark_));
-            de->setMinimumWidth(140);
             de->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-            connect(de, &QDateEdit::dateChanged, this, [this](const QDate& d) {
+            connect(de, &QDateTimeEdit::dateTimeChanged, this, [this](const QDateTime& d) {
                 emitLog(QString("NSDatePicker -> %1").arg(d.toString(Qt::ISODate)));
             });
             if (!txt.isEmpty()) {
@@ -1074,9 +1078,6 @@ int main(int argc, char* argv[]) {
     auto* win = new RuntimeMacWindowCpp(rootNode, srcPath, dark, console);
     if (!outPng.isEmpty()) {
         win->show();
-        app.processEvents();
-        win->resize(std::max(win->width(), win->sizeHint().width() + 8),
-                    std::max(win->height(), win->sizeHint().height() + 8));
         app.processEvents();
         bool ok = win->grab().save(outPng);
         win->close();

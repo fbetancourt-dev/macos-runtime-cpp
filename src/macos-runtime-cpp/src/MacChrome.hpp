@@ -462,8 +462,8 @@ private:
 class MacPopUpButton : public QComboBox {
     Q_OBJECT
 public:
-    explicit MacPopUpButton(bool dark = false, QWidget* parent = nullptr)
-        : QComboBox(parent), dark_(dark) {
+    explicit MacPopUpButton(bool dark = false, bool singleChevron = false, QWidget* parent = nullptr)
+        : QComboBox(parent), dark_(dark), singleChevron_(singleChevron) {
         setObjectName("macPopupButton");
         setMinimumHeight(26);
         setCursor(Qt::PointingHandCursor);
@@ -481,12 +481,16 @@ protected:
         p.drawRoundedRect(badge, 4.0, 4.0);
         double cx = badge.center().x(), cy = badge.center().y();
         p.setPen(QPen(QColor("#ffffff"), 1.35, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.drawPolyline(QPolygonF{QPointF(cx - 3.0, cy - 1.8), QPointF(cx, cy - 4.3), QPointF(cx + 3.0, cy - 1.8)});
-        p.drawPolyline(QPolygonF{QPointF(cx - 3.0, cy + 1.8), QPointF(cx, cy + 4.3), QPointF(cx + 3.0, cy + 1.8)});
+        if (singleChevron_) {
+            p.drawPolyline(QPolygonF{QPointF(cx - 3.5, cy - 1.5), QPointF(cx, cy + 2.2), QPointF(cx + 3.5, cy - 1.5)});
+        } else {
+            p.drawPolyline(QPolygonF{QPointF(cx - 3.0, cy - 1.8), QPointF(cx, cy - 4.3), QPointF(cx + 3.0, cy - 1.8)});
+            p.drawPolyline(QPolygonF{QPointF(cx - 3.0, cy + 1.8), QPointF(cx, cy + 4.3), QPointF(cx + 3.0, cy + 1.8)});
+        }
     }
 
 private:
-    bool dark_ = false;
+    bool dark_ = false, singleChevron_ = false;
 };
 
 inline void paintStepperCapsule(QPainter& p, const QRectF& frame, const QRect& upper, const QRect& lower,

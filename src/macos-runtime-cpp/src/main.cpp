@@ -978,6 +978,7 @@ private:
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+    app.setStyle("Fusion");
     QCommandLineParser parser;
     parser.addPositionalArgument("source", "Path to .swift, .m, or .json file");
     QCommandLineOption pngOpt("png", "Render headless PNG", "out");

@@ -283,7 +283,7 @@ private:
                 "QTabWidget > QStackedWidget { background: #1c1c1e; }"
                 "QTabBar::tab { background: transparent; color: #9ea8ba; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: rgba(255,255,255,0.16); color: #f5f7fa; font-weight: 600; }"
-                "QProgressBar { background: rgba(255,255,255,0.12); border: none; border-radius: 3px; max-height: 6px; }"
+                "QProgressBar { background: rgba(255,255,255,0.14); border: none; border-radius: 3px; min-height: 6px; max-height: 6px; }"
                 "QProgressBar::chunk { background: #0a84ff; border-radius: 3px; }"
                 "QSlider::groove:horizontal { background: rgba(255,255,255,0.16); height: 4px; border-radius: 2px; }"
                 "QSlider::sub-page:horizontal { background: #0a84ff; height: 4px; border-radius: 2px; }"
@@ -327,11 +327,11 @@ private:
                 "QGroupBox { border: 1px solid rgba(0,0,0,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #6e6e73; font-size: 11px; font-weight: 600; }"
                 "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
                 "QTabWidget::tab-bar { alignment: center; }"
-                "QTabWidget::pane { background: rgba(255,255,255,0.55); border: 1px solid rgba(0,0,0,0.09); border-radius: 10px; padding: 10px; margin-top: 4px; }"
+                "QTabWidget::pane { background: rgba(255,255,255,0.55); border: 1px solid rgba(0,0,0,0.09); border-radius: 10px; padding: 6px; margin-top: 4px; }"
                 "QTabWidget > QStackedWidget { background: transparent; }"
                 "QTabBar::tab { background: transparent; color: #6e6e73; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.08); font-weight: 600; }"
-                "QProgressBar { background: rgba(0,0,0,0.10); border: none; border-radius: 3px; max-height: 6px; }"
+                "QProgressBar { background: rgba(0,0,0,0.12); border: none; border-radius: 3px; min-height: 6px; max-height: 6px; }"
                 "QProgressBar::chunk { background: #007aff; border-radius: 3px; }"
                 "QSlider::groove:horizontal { background: rgba(0,0,0,0.14); height: 4px; border-radius: 2px; }"
                 "QSlider::sub-page:horizontal { background: #007aff; height: 4px; border-radius: 2px; }"
@@ -420,8 +420,11 @@ private:
             vl->setSpacing(6);
             for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
-                if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
-                else vl->addWidget(kw);
+                if (kw->property("macCenter").toBool() && !kw->inherits("MacSegmentedControl")) {
+                    vl->addWidget(kw, 0, Qt::AlignHCenter);
+                } else {
+                    vl->addWidget(kw);
+                }
             }
             return gb;
         }
@@ -618,8 +621,8 @@ private:
                 }
             }
             tw->setSortingEnabled(true);
-            int tblH = std::min(220, 34 + int(rows.size()) * 28 + 12);
-            tw->setMinimumHeight(std::min(160, tblH));
+            int tblH = std::min(168, 32 + int(rows.size()) * 27 + 8);
+            tw->setMinimumHeight(std::min(140, tblH));
             tw->setMaximumHeight(tblH);
             tables_.append(tw);
             new OverlayScrollWatcher(tw);
@@ -930,10 +933,10 @@ private:
                 QPainter ip(&pm);
                 ip.setRenderHint(QPainter::Antialiasing, true);
                 QPainterPath prism;
-                prism.moveTo(32, 6);
-                prism.quadTo(56, 26, 54, 48);
-                prism.quadTo(32, 58, 10, 48);
-                prism.quadTo(8, 26, 32, 6);
+                prism.moveTo(32, 3);
+                prism.quadTo(60, 25, 57, 52);
+                prism.quadTo(32, 62, 7, 52);
+                prism.quadTo(4, 25, 32, 3);
                 QLinearGradient gr(10, 8, 54, 54);
                 gr.setColorAt(0.0, QColor("#38bdf8"));
                 gr.setColorAt(0.5, QColor("#3b82f6"));

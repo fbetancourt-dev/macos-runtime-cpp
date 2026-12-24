@@ -59,6 +59,7 @@ public:
         int winW = rectArr.size() >= 4 ? qBound(420, int(rectArr[2].toDouble(780)), 1100) : 780;
         int winH = rectArr.size() >= 4 ? qBound(300, int(rectArr[3].toDouble(500)), 800) : 500;
         QString title = rootNode["text"].toString(QFileInfo(sourcePath).fileName());
+        winTitle_ = title;
 
         setWindowTitle(title);
         setWindowFlags(Qt::FramelessWindowHint | Qt::Window);
@@ -463,6 +464,9 @@ private:
             QString st = node["btn_style"].toString();
             if (st == "primary" || (st.isEmpty() && (txt == "Continue" || txt == "Inspect Binary" || txt == "New Comparison" || txt == "Export Wireframe" || txt == "Apply Settings" || txt == "Run Build" || txt == "Fetch JSON"))) {
                 b->setObjectName("primaryBtn");
+                b->setStyleSheet(dark_
+                    ? "QPushButton { background-color: #0a84ff; border: 1px solid #0a84ff; border-radius: 7px; padding: 5px 15px; color: white; font-size: 12px; font-weight: 600; } QPushButton:hover { background-color: #409cff; }"
+                    : "QPushButton { background-color: #007aff; border: 1px solid #007aff; border-radius: 7px; padding: 5px 15px; color: white; font-size: 12px; font-weight: 600; } QPushButton:hover { background-color: #1a88ff; }");
             } else if (st == "destructive") b->setObjectName("destructiveBtn");
             else if (st == "borderless") b->setObjectName("borderlessBtn");
             if (node["disabled"].toBool(false)) b->setEnabled(false);
@@ -561,7 +565,15 @@ private:
         if (cls == "NSTableView") {
             QStringList cols;
             for (const QJsonValue& cv : node["columns"].toArray()) cols << cv.toString();
-            if (cols.isEmpty()) cols << "Name" << "Type" << "Status";
+            if (cols.isEmpty()) {
+                if (winTitle_.contains("GRDB", Qt::CaseInsensitive) || winTitle_.contains("SQLite", Qt::CaseInsensitive) || winTitle_.contains("Lottie", Qt::CaseInsensitive)) {
+                    cols << "ID" << "Package" << "Version";
+                } else if (winTitle_.contains("SplitView", Qt::CaseInsensitive) || winTitle_.contains("Golden Gate", Qt::CaseInsensitive)) {
+                    cols << "Property" << "Value";
+                } else {
+                    cols << "Name" << "Type" << "Status";
+                }
+            }
             QList<QStringList> rows;
             for (const QJsonValue& rv : node["rows"].toArray()) {
                 QStringList r;
@@ -616,7 +628,13 @@ private:
             fr->setMaximumWidth(280);
             auto* fl = new QVBoxLayout(fr);
             fl->setContentsMargins(8, 10, 8, 10);
-            for (const QJsonValue& kv : kids) fl->addWidget(buildWidget(kv.toObject()));
+            for (const QJsonValue& kv : kids) {
+                QWidget* kw = buildWidget(kv.toObject());
+                if (auto* pb = qobject_cast<QPushButton*>(kw)) {
+                    pb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+                }
+                fl->addWidget(kw);
+            }
             return fr;
         }
         if (cls.contains("OutlineView")) {
@@ -660,7 +678,10 @@ private:
             return cb;
         }
         if (cls == "NSRadioButton") {
-            return new QRadioButton(txt.isEmpty() ? "Choice" : txt);
+            auto* rb = new QRadioButton(txt.isEmpty() ? "Choice" : txt);
+            rb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+            rb->setProperty("macCenter", true);
+            return rb;
         }
         if (cls == "NSSlider") {
             auto* sl = new QSlider(Qt::Horizontal);
@@ -951,6 +972,7 @@ private:
             auto* lbl = new QLabel(txt);
             lbl->setWordWrap(true);
             lbl->setAlignment(Qt::AlignCenter);
+            lbl->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
             QFont f = lbl->font();
             double fsz = node["font_size"].toDouble(0.0);
             if (fsz > 0.0) f.setPointSizeF(fsz * 0.85);
@@ -962,16 +984,32 @@ private:
         auto* box = new QFrame();
         if (node["stack_orient"].toInt(1) == 0) {
             auto* hl = new QHBoxLayout(box);
-            hl->setSpacing(10);
+            hl->setSpacing(12);
+            bool allCompact = !kids.isEmpty();
+            for (const QJsonValue& kv : kids) {
+                QString kc = kv.toObject()["class"].toString();
+                if (kc != "NSButton" && kc != "NSSegmentedControl" && kc != "MacLottieView" && kc != "LottieView" && kc != "MacAsyncImageView" && kc != "NSImageView" && kc != "NSLevelIndicator") {
+                    allCompact = false;
+                    break;
+                }
+            }
+            if (allCompact) hl->addStretch(1);
             for (const QJsonValue& kv : kids) hl->addWidget(buildWidget(kv.toObject()));
+            if (allCompact) hl->addStretch(1);
         } else {
             auto* vl = new QVBoxLayout(box);
             vl->setSpacing(10);
+            bool hasExp = false;
             for (const QJsonValue& kv : kids) {
+                QString kc = kv.toObject()["class"].toString();
+                if (kc.contains("SplitView") || kc == "NSTableView" || kc == "NSTextView" || kc == "NSScrollView" || kc == "NSTabView") {
+                    hasExp = true;
+                }
                 QWidget* kw = buildWidget(kv.toObject());
                 if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
                 else vl->addWidget(kw);
             }
+            if (!hasExp) vl->setAlignment(Qt::AlignVCenter);
         }
         return box;
     }
@@ -991,7 +1029,7 @@ private:
     QList<QTableWidget*> tables_;
     QList<QTextEdit*> textViews_;
     QNetworkAccessManager* netMgr_ = nullptr;
-    QString httpUrl_;
+    QString httpUrl_, winTitle_;
 };
 
 int main(int argc, char* argv[]) {

@@ -14,6 +14,7 @@
 #include <QFileInfo>
 #include <QFrame>
 #include <QGridLayout>
+#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QJsonArray>
@@ -23,14 +24,22 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMap>
+#include <QMenuBar>
 #include <QMouseEvent>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QPainterPath>
 #include <QProcess>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
 #include <QSizePolicy>
 #include <QSlider>
 #include <QSplitter>
+#include <QTextBrowser>
+#include <QUrl>
 #include <QTabWidget>
 #include <QTableWidget>
 #include <QTextEdit>
@@ -84,12 +93,69 @@ public:
                                 .arg(dark_ ? "#e5e9f0" : "#1d1d1f"));
         tbLay->addWidget(trafficLights_);
         tbLay->addWidget(tlbl, 1);
-        tbLay->addSpacing(56);
+        QJsonArray tbItems = rootNode["toolbar_items"].toArray();
+        if (!tbItems.isEmpty()) {
+            auto* tbBox = new QWidget(tbar);
+            auto* tbl = new QHBoxLayout(tbBox);
+            tbl->setContentsMargins(0, 0, 0, 0);
+            tbl->setSpacing(6);
+            for (const QJsonValue& tv : tbItems) {
+                QString tl = tv.toString();
+                auto* tbtn = new QPushButton(tl);
+                tbtn->setStyleSheet("QPushButton { padding: 2px 10px; font-size: 11px; border-radius: 6px; }");
+                connect(tbtn, &QPushButton::clicked, this, [this, tl]() {
+                    emitLog(QString("NSToolbarItem [%1] clicked").arg(tl));
+                });
+                tbl->addWidget(tbtn);
+            }
+            tbLay->addWidget(tbBox);
+        } else {
+            tbLay->addSpacing(56);
+        }
         sLay->addWidget(tbar);
+
+        QJsonArray menus = rootNode["menus"].toArray();
+        if (!menus.isEmpty()) {
+            auto* mbar = new QMenuBar(shell_);
+            mbar->setObjectName("macMenuBar");
+            if (dark_) {
+                mbar->setStyleSheet(
+                    "QMenuBar { background: rgba(255,255,255,0.03); color: #e5e9f0; border-bottom: 1px solid rgba(255,255,255,0.08); padding: 2px 8px; font-size: 12px; }"
+                    "QMenuBar::item { padding: 3px 10px; border-radius: 5px; }"
+                    "QMenuBar::item:selected { background: #0a84ff; color: #ffffff; }"
+                    "QMenu { background: #2c2c2e; color: #f5f5f7; border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 4px; }"
+                    "QMenu::item { padding: 5px 16px; border-radius: 5px; }"
+                    "QMenu::item:selected { background: #0a84ff; color: #ffffff; }");
+            } else {
+                mbar->setStyleSheet(
+                    "QMenuBar { background: rgba(0,0,0,0.025); color: #1d1d1f; border-bottom: 1px solid rgba(0,0,0,0.08); padding: 2px 8px; font-size: 12px; }"
+                    "QMenuBar::item { padding: 3px 10px; border-radius: 5px; }"
+                    "QMenuBar::item:selected { background: #007aff; color: #ffffff; }"
+                    "QMenu { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.14); border-radius: 8px; padding: 4px; }"
+                    "QMenu::item { padding: 5px 16px; border-radius: 5px; }"
+                    "QMenu::item:selected { background: #007aff; color: #ffffff; }");
+            }
+            for (const QJsonValue& mv : menus) {
+                QJsonObject mo = mv.toObject();
+                QString mTitle = mo["title"].toString("Menu");
+                QMenu* qm = mbar->addMenu(mTitle);
+                for (const QJsonValue& iv : mo["items"].toArray()) {
+                    QString il = iv.toString();
+                    QAction* act = qm->addAction(il);
+                    connect(act, &QAction::triggered, this, [this, mTitle, il]() {
+                        emitLog(QString("NSMenu [%1 -> %2] triggered").arg(mTitle, il));
+                    });
+                }
+            }
+            sLay->addWidget(mbar);
+        }
+
+        netMgr_ = new QNetworkAccessManager(this);
+        httpUrl_ = rootNode["http_url"].toString();
 
         auto* bodyHost = new QWidget();
         auto* bodyLay = new QVBoxLayout(bodyHost);
-        bodyLay->setContentsMargins(20, 14, 20, 18);
+        bodyLay->setContentsMargins(14, 10, 14, 12);
         bodyLay->setSpacing(10);
 
         QJsonArray kids = rootNode["children"].toArray();
@@ -102,7 +168,9 @@ public:
         outer->addWidget(shell_);
 
         applyTheme();
-        emitLog(QString("Window initialized: '%1' (%2x%3) [Qt6 C++]").arg(title).arg(winW).arg(winH));
+        adjustSize();
+        resize(std::max(winW + 16, width()), std::max(winH + 36, height()));
+        emitLog(QString("Window initialized: '%1' (%2x%3) [Qt6 C++]").arg(title).arg(width()).arg(height()));
     }
 
     void setAppNap(bool nap, bool deep = false) {
@@ -323,34 +391,85 @@ private:
             return sp;
         }
         if (cls == "NSBox") {
-            auto* box = new QFrame();
-            box->setObjectName("macContentCard");
-            auto* vl = new QVBoxLayout(box);
-            vl->setContentsMargins(12, 10, 12, 10);
+            QString boxTitle = txt;
+            boxTitle.replace("&", "&&");
+            auto* gb = new QGroupBox(boxTitle);
+            auto* vl = new QVBoxLayout(gb);
+            vl->setContentsMargins(12, 12, 12, 12);
             vl->setSpacing(8);
-            if (!txt.isEmpty()) {
-                auto* hdr = new QLabel(txt);
-                hdr->setStyleSheet("font-weight: 600; font-size: 12px;");
-                vl->addWidget(hdr);
-            }
             for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
                 if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
                 else vl->addWidget(kw);
             }
-            return box;
+            return gb;
+        }
+        if (cls == "NSDivider") {
+            auto* line = new QFrame();
+            line->setFrameShape(QFrame::HLine);
+            line->setFixedHeight(1);
+            line->setStyleSheet("background: rgba(128,128,128,0.28); border: none;");
+            return line;
+        }
+        if (cls == "NSSpacer") {
+            auto* sp = new QWidget();
+            sp->setMinimumHeight(8);
+            return sp;
+        }
+        if (cls == "NSScrollView") {
+            auto* sa = new QScrollArea();
+            sa->setWidgetResizable(true);
+            sa->setFrameShape(QFrame::NoFrame);
+            auto* inner = new QWidget();
+            inner->setStyleSheet("background: transparent;");
+            auto* il = new QVBoxLayout(inner);
+            il->setContentsMargins(4, 4, 4, 4);
+            il->setSpacing(10);
+            for (const QJsonValue& kv : kids) {
+                QWidget* kw = buildWidget(kv.toObject());
+                if (kw->property("macCenter").toBool()) il->addWidget(kw, 0, Qt::AlignHCenter);
+                else il->addWidget(kw);
+            }
+            il->addStretch(1);
+            sa->setWidget(inner);
+            new OverlayScrollWatcher(sa);
+            return sa;
         }
         if (cls == "NSButton") {
             auto* b = new QPushButton(txt.isEmpty() ? "Button" : txt);
             b->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
             b->setProperty("macCenter", true);
             QString st = node["btn_style"].toString();
-            if (st == "primary") b->setObjectName("primaryBtn");
-            else if (st == "destructive") b->setObjectName("destructiveBtn");
+            if (st == "primary" || (st.isEmpty() && (txt == "Continue" || txt == "Inspect Binary" || txt == "New Comparison" || txt == "Export Wireframe" || txt == "Apply Settings" || txt == "Run Build" || txt == "Fetch JSON"))) {
+                b->setObjectName("primaryBtn");
+            } else if (st == "destructive") b->setObjectName("destructiveBtn");
             else if (st == "borderless") b->setObjectName("borderlessBtn");
             if (node["disabled"].toBool(false)) b->setEnabled(false);
             connect(b, &QPushButton::clicked, this, [this, b]() {
-                emitLog(QString("NSButton action triggered: [%1]").arg(b->text()));
+                QString bTxt = b->text();
+                emitLog(QString("NSButton action triggered: [%1]").arg(bTxt));
+                QString bLow = bTxt.toLower();
+                if (!httpUrl_.isEmpty() && (bLow.contains("fetch") || bLow.contains("request") || bLow.contains("load") || bLow.contains("alamofire"))) {
+                    emitLog(QString("Alamofire AF.request('%1') -> sending...").arg(httpUrl_));
+                    b->setEnabled(false);
+                    QNetworkRequest req{QUrl(httpUrl_)};
+                    req.setHeader(QNetworkRequest::UserAgentHeader, "macOS-Runtime-Emulator/1.0");
+                    req.setTransferTimeout(5000);
+                    QNetworkReply* rep = netMgr_->get(req);
+                    connect(rep, &QNetworkReply::finished, this, [this, rep, b]() {
+                        if (rep->error() == QNetworkReply::NoError) {
+                            int status = rep->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+                            if (status == 0) status = 200;
+                            QString body = QString::fromUtf8(rep->readAll().left(4096));
+                            emitLog(QString("Alamofire HTTP %1 (%2 bytes)").arg(status).arg(body.size()));
+                            for (QTextEdit* te : textViews_) te->setPlainText(body);
+                        } else {
+                            emitLog(QString("Alamofire error -> %1").arg(rep->errorString()));
+                        }
+                        b->setEnabled(true);
+                        rep->deleteLater();
+                    });
+                }
             });
             return b;
         }
@@ -372,10 +491,19 @@ private:
             auto* cb = new MacPopUpButton(dark_);
             QStringList opts;
             for (const QJsonValue& ov : node["options"].toArray()) opts << ov.toString();
-            if (opts.isEmpty()) opts << (txt.isEmpty() ? "Default" : txt) << "macOS 27 (Golden Gate)" << "Debug" << "Release";
+            if (opts.isEmpty() && !txt.isEmpty()) {
+                for (const QString& s : txt.split('|')) {
+                    if (!s.trimmed().isEmpty()) opts << s.trimmed();
+                }
+            }
+            if (opts.isEmpty()) opts << "Option 1" << "Option 2" << "macOS 27 (Golden Gate)";
             cb->addItems(opts);
-            connect(cb, &QComboBox::currentTextChanged, this, [this](const QString& v) {
-                emitLog(QString("NSPopUpButton changed -> '%1'").arg(v));
+            cb->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+            cb->setMaximumWidth(320);
+            cb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+            cb->setProperty("macCenter", true);
+            connect(cb, &QComboBox::currentTextChanged, this, [this, cls](const QString& v) {
+                emitLog(QString("%1 selected -> '%2'").arg(cls, v));
             });
             return cb;
         }
@@ -501,8 +629,57 @@ private:
         if (cls == "NSTextView") {
             auto* te = new QTextEdit();
             te->setPlaceholderText(txt.isEmpty() ? "Editor..." : txt);
+            textViews_.append(te);
             new OverlayScrollWatcher(te);
             return te;
+        }
+        if (cls == "MarkdownView") {
+            auto* tb = new QTextBrowser();
+            tb->setOpenExternalLinks(true);
+            tb->setMarkdown(txt.isEmpty() ? "# MarkdownUI\nRendered natively." : txt);
+            tb->setMaximumHeight(110);
+            tb->setStyleSheet(dark_
+                ? "QTextBrowser { background: rgba(255,255,255,0.04); color: #e5e9f0; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 8px; }"
+                : "QTextBrowser { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.09); border-radius: 8px; padding: 8px; }");
+            return tb;
+        }
+        if (cls == "MacAsyncImageView") {
+            auto* lbl = new QLabel(txt.isEmpty() ? "KFImage" : "Loading image...");
+            lbl->setAlignment(Qt::AlignCenter);
+            lbl->setFixedSize(96, 96);
+            lbl->setProperty("macCenter", true);
+            lbl->setStyleSheet(dark_
+                ? "QLabel { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; color: #8e8e93; font-size: 11px; }"
+                : "QLabel { background: #ffffff; border: 1px solid rgba(0,0,0,0.12); border-radius: 12px; color: #8e8e93; font-size: 11px; }");
+            if (txt.startsWith("http") && netMgr_) {
+                QNetworkRequest req{QUrl(txt)};
+                req.setTransferTimeout(4000);
+                QNetworkReply* rep = netMgr_->get(req);
+                connect(rep, &QNetworkReply::finished, lbl, [this, rep, lbl, txt]() {
+                    if (rep->error() == QNetworkReply::NoError) {
+                        QPixmap pm;
+                        if (pm.loadFromData(rep->readAll())) {
+                            QPixmap scaled = pm.scaled(94, 94, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+                            QPixmap rounded(94, 94);
+                            rounded.fill(Qt::transparent);
+                            QPainter rp(&rounded);
+                            rp.setRenderHint(QPainter::Antialiasing, true);
+                            QPainterPath clip;
+                            clip.addRoundedRect(0, 0, 94, 94, 11, 11);
+                            rp.setClipPath(clip);
+                            rp.drawPixmap((94 - scaled.width()) / 2, (94 - scaled.height()) / 2, scaled);
+                            rp.end();
+                            lbl->setPixmap(rounded);
+                            emitLog(QString("KFImage loaded -> %1").arg(txt));
+                            rep->deleteLater();
+                            return;
+                        }
+                    }
+                    lbl->setText("Cached Icon");
+                    rep->deleteLater();
+                });
+            }
+            return lbl;
         }
         if (cls == "NSTabView") {
             auto* tw = new QTabWidget();
@@ -665,6 +842,9 @@ private:
     QMap<QString, bool> stateVars_;
     QList<StateBinding> stateBindings_;
     QList<QTableWidget*> tables_;
+    QList<QTextEdit*> textViews_;
+    QNetworkAccessManager* netMgr_ = nullptr;
+    QString httpUrl_;
 };
 
 int main(int argc, char* argv[]) {
@@ -708,6 +888,9 @@ int main(int argc, char* argv[]) {
     auto* win = new RuntimeMacWindowCpp(rootNode, srcPath, dark, console);
     if (!outPng.isEmpty()) {
         win->show();
+        app.processEvents();
+        win->resize(std::max(win->width(), win->sizeHint().width() + 8),
+                    std::max(win->height(), win->sizeHint().height() + 8));
         app.processEvents();
         bool ok = win->grab().save(outPng);
         win->close();

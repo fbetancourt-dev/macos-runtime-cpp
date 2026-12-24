@@ -165,19 +165,93 @@ private:
             shell_->setStyleSheet(
                 "QFrame#macRuntimeShell { background: #1c1c1e; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; }"
                 "QFrame#macTitlebar { background: rgba(255,255,255,0.035); border-top-left-radius: 12px; border-top-right-radius: 12px; }"
-                "QFrame#macContentCard { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; }"
-                "QPushButton { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; padding: 6px 14px; color: #f5f5f7; }"
-                "QPushButton#primaryBtn { background: #0a84ff; border: none; color: #ffffff; font-weight: 600; }"
-                "QLineEdit, QTextEdit { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 7px; color: #f5f5f7; padding: 4px 8px; }"
+                "QFrame#macGlassSidebar { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; }"
+                "QFrame#macContentCard { background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; }"
+                "QListWidget { background: transparent; border: none; color: #dce2ee; font-size: 13px; outline: none; }"
+                "QListWidget::item { padding: 7px 10px; border-radius: 8px; }"
+                "QListWidget::item:selected { background: #0a84ff; color: white; font-weight: 600; }"
+                "QPushButton { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; padding: 5px 15px; color: #f5f7fa; font-size: 12px; font-weight: 500; }"
+                "QPushButton:hover { background: rgba(255,255,255,0.18); border-color: #0a84ff; }"
+                "QPushButton:disabled { color: #7a808c; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.08); }"
+                "QPushButton#primaryBtn { background: #0a84ff; border: none; color: white; font-weight: 600; }"
+                "QPushButton#primaryBtn:hover { background: #409cff; }"
+                "QPushButton#destructiveBtn { background: #ff453a; border: none; color: white; font-weight: 600; }"
+                "QPushButton#borderlessBtn { background: transparent; border: none; color: #0a84ff; font-weight: 500; padding: 5px 10px; }"
+                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
+                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #0a84ff; }"
+                "QComboBox#macPopupButton { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 3px 26px 3px 9px; color: #f5f5f7; font-size: 12px; }"
+                "QComboBox#macPopupButton::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 22px; border: none; }"
+                "QComboBox#macPopupButton::down-arrow { image: none; }"
+                "QComboBox#macPopupButton QAbstractItemView { background: #2c2c2e; color: #f5f5f7; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; padding: 4px; outline: none; selection-background-color: #0a84ff; selection-color: #ffffff; }"
+                "QCheckBox, QRadioButton { color: #e5e9f0; font-size: 12px; spacing: 8px; }"
+                "QGroupBox { border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #9ea8ba; font-size: 11px; font-weight: 600; }"
+                "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
+                "QTabWidget::tab-bar { alignment: center; }"
+                "QTabWidget::pane { border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 10px; margin-top: 4px; }"
+                "QTabBar::tab { background: transparent; color: #9ea8ba; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
+                "QTabBar::tab:selected { background: rgba(255,255,255,0.16); color: #f5f7fa; font-weight: 600; }"
+                "QProgressBar { background: rgba(255,255,255,0.12); border: none; border-radius: 3px; max-height: 6px; }"
+                "QProgressBar::chunk { background: #0a84ff; border-radius: 3px; }"
+                "QSlider::groove:horizontal { background: rgba(255,255,255,0.16); height: 4px; border-radius: 2px; }"
+                "QSlider::sub-page:horizontal { background: #0a84ff; height: 4px; border-radius: 2px; }"
+                "QSlider::add-page:horizontal { background: rgba(255,255,255,0.16); height: 4px; border-radius: 2px; }"
+                "QSlider::handle:horizontal { background: #ffffff; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
+                "QHeaderView::section { background: rgba(255,255,255,0.04); color: #9ea8ba; border: none; border-right: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
+                "QTableWidget { background: transparent; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: #e5e9f0; font-size: 12px; alternate-background-color: rgba(255,255,255,0.03); }"
+                "QTableWidget::item:selected { background: #0a84ff; color: #ffffff; }"
+                "QScrollBar:vertical { background: transparent; width: 10px; margin: 2px 2px 2px 0; border: none; }"
+                "QScrollBar::handle:vertical { background: rgba(255,255,255,0.26); min-height: 24px; border-radius: 4px; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical, QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { height: 0px; background: transparent; }"
+                "QScrollBar:horizontal { background: transparent; height: 10px; margin: 0 2px 2px 2px; border: none; }"
+                "QScrollBar::handle:horizontal { background: rgba(255,255,255,0.26); min-width: 24px; border-radius: 4px; }"
+                "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal, QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { width: 0px; background: transparent; }"
+                "QAbstractScrollArea::corner, QTableCornerButton::section { background: transparent; border: none; }"
                 "QLabel { color: #f0f3f8; background: transparent; }");
         } else {
             shell_->setStyleSheet(
-                "QFrame#macRuntimeShell { background: #f5f5f7; border: 1px solid rgba(0,0,0,0.14); border-radius: 12px; }"
+                "QFrame#macRuntimeShell { background: #f2f2f7; border: 1px solid rgba(0,0,0,0.14); border-radius: 12px; }"
                 "QFrame#macTitlebar { background: rgba(0,0,0,0.03); border-top-left-radius: 12px; border-top-right-radius: 12px; }"
-                "QFrame#macContentCard { background: #ffffff; border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; }"
-                "QPushButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.14); border-radius: 7px; padding: 6px 14px; color: #1d1d1f; }"
-                "QPushButton#primaryBtn { background: #007aff; border: none; color: #ffffff; font-weight: 600; }"
-                "QLineEdit, QTextEdit { background: #ffffff; border: 1px solid rgba(0,0,0,0.14); border-radius: 7px; color: #1d1d1f; padding: 4px 8px; }"
+                "QFrame#macGlassSidebar { background: rgba(255,255,255,0.72); border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; }"
+                "QFrame#macContentCard { background: #ffffff; border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; }"
+                "QListWidget { background: transparent; border: none; color: #1d1d1f; font-size: 13px; outline: none; }"
+                "QListWidget::item { padding: 7px 10px; border-radius: 8px; }"
+                "QListWidget::item:selected { background: #007aff; color: white; font-weight: 600; }"
+                "QPushButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.14); border-radius: 7px; padding: 5px 15px; color: #1d1d1f; font-size: 12px; font-weight: 500; }"
+                "QPushButton:hover { background: #f0f0f5; border-color: #007aff; }"
+                "QPushButton:disabled { color: #aeaeb2; background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.08); }"
+                "QPushButton#primaryBtn { background: #007aff; border: none; color: white; font-weight: 600; }"
+                "QPushButton#primaryBtn:hover { background: #1a88ff; }"
+                "QPushButton#destructiveBtn { background: #ff3b30; border: none; color: white; font-weight: 600; }"
+                "QPushButton#borderlessBtn { background: transparent; border: none; color: #007aff; font-weight: 500; padding: 5px 10px; }"
+                "QLineEdit, QTextEdit, QSpinBox, QDoubleSpinBox { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
+                "QLineEdit:focus, QTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus { border-color: #007aff; }"
+                "QComboBox#macPopupButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 6px; padding: 3px 26px 3px 9px; color: #1d1d1f; font-size: 12px; }"
+                "QComboBox#macPopupButton::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 22px; border: none; }"
+                "QComboBox#macPopupButton::down-arrow { image: none; }"
+                "QComboBox#macPopupButton QAbstractItemView { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 4px; outline: none; selection-background-color: #007aff; selection-color: #ffffff; }"
+                "QCheckBox, QRadioButton { color: #1d1d1f; font-size: 12px; spacing: 8px; }"
+                "QGroupBox { border: 1px solid rgba(0,0,0,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #6e6e73; font-size: 11px; font-weight: 600; }"
+                "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
+                "QTabWidget::tab-bar { alignment: center; }"
+                "QTabWidget::pane { background: rgba(255,255,255,0.65); border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 10px; margin-top: 4px; }"
+                "QTabBar::tab { background: transparent; color: #6e6e73; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
+                "QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.08); font-weight: 600; }"
+                "QProgressBar { background: rgba(0,0,0,0.10); border: none; border-radius: 3px; max-height: 6px; }"
+                "QProgressBar::chunk { background: #007aff; border-radius: 3px; }"
+                "QSlider::groove:horizontal { background: rgba(0,0,0,0.14); height: 4px; border-radius: 2px; }"
+                "QSlider::sub-page:horizontal { background: #007aff; height: 4px; border-radius: 2px; }"
+                "QSlider::add-page:horizontal { background: rgba(0,0,0,0.14); height: 4px; border-radius: 2px; }"
+                "QSlider::handle:horizontal { background: #ffffff; border: 1px solid rgba(0,0,0,0.22); width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
+                "QHeaderView::section { background: #f7f7f9; color: #6e6e73; border: none; border-right: 1px solid rgba(0,0,0,0.07); border-bottom: 1px solid rgba(0,0,0,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
+                "QTableWidget { background: #ffffff; border: 1px solid rgba(0,0,0,0.10); border-radius: 8px; color: #1d1d1f; font-size: 12px; alternate-background-color: #fafafa; }"
+                "QTableWidget::item:selected { background: #007aff; color: #ffffff; }"
+                "QScrollBar:vertical { background: transparent; width: 10px; margin: 2px 2px 2px 0; border: none; }"
+                "QScrollBar::handle:vertical { background: rgba(0,0,0,0.26); min-height: 24px; border-radius: 4px; }"
+                "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical, QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { height: 0px; background: transparent; }"
+                "QScrollBar:horizontal { background: transparent; height: 10px; margin: 0 2px 2px 2px; border: none; }"
+                "QScrollBar::handle:horizontal { background: rgba(0,0,0,0.26); min-width: 24px; border-radius: 4px; }"
+                "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal, QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { width: 0px; background: transparent; }"
+                "QAbstractScrollArea::corner, QTableCornerButton::section { background: transparent; border: none; }"
                 "QLabel { color: #1d1d1f; background: transparent; }");
         }
     }
@@ -229,11 +303,96 @@ private:
         }
         if (cls == "NSButton") {
             auto* b = new QPushButton(txt.isEmpty() ? "Button" : txt);
-            if (node["btn_style"].toString() == "primary") b->setObjectName("primaryBtn");
+            QString st = node["btn_style"].toString();
+            if (st == "primary") b->setObjectName("primaryBtn");
+            else if (st == "destructive") b->setObjectName("destructiveBtn");
+            else if (st == "borderless") b->setObjectName("borderlessBtn");
+            if (node["disabled"].toBool(false)) b->setEnabled(false);
             connect(b, &QPushButton::clicked, this, [this, b]() {
                 emitLog(QString("NSButton action triggered: [%1]").arg(b->text()));
             });
             return b;
+        }
+        if (cls == "NSSegmentedControl") {
+            QStringList segs;
+            for (const QString& s : txt.split('|')) {
+                if (!s.trimmed().isEmpty()) segs << s.trimmed();
+            }
+            if (segs.isEmpty()) segs << "Overview" << "Telemetry" << "Logs";
+            auto* sc = new MacSegmentedControl(segs, dark_);
+            connect(sc, &MacSegmentedControl::segmentChanged, this, [this](int idx, const QString& lbl) {
+                emitLog(QString("NSSegmentedControl -> [%1] '%2'").arg(idx).arg(lbl));
+            });
+            return sc;
+        }
+        if (cls == "NSPopUpButton" || cls == "NSComboBox") {
+            auto* cb = new MacPopUpButton(dark_);
+            QStringList opts;
+            for (const QJsonValue& ov : node["options"].toArray()) opts << ov.toString();
+            if (opts.isEmpty()) opts << (txt.isEmpty() ? "Default" : txt) << "macOS 27 (Golden Gate)" << "Debug" << "Release";
+            cb->addItems(opts);
+            connect(cb, &QComboBox::currentTextChanged, this, [this](const QString& v) {
+                emitLog(QString("NSPopUpButton changed -> '%1'").arg(v));
+            });
+            return cb;
+        }
+        if (cls == "NSStepper") {
+            double stepV = node["step"].toDouble(1.0);
+            if (std::abs(stepV - std::round(stepV)) > 1e-6) {
+                auto* sp = new MacDoubleStepper(dark_);
+                sp->setDecimals(2);
+                sp->setSingleStep(stepV);
+                sp->setRange(node["min_val"].toDouble(0.0), node["max_val"].toDouble(100.0));
+                sp->setValue(node["value"].toDouble(node["min_val"].toDouble(0.0)));
+                return sp;
+            }
+            auto* sp = new MacStepper(dark_);
+            sp->setRange(int(node["min_val"].toDouble(0)), int(node["max_val"].toDouble(999)));
+            sp->setSingleStep(std::max(1, int(stepV)));
+            sp->setValue(int(node["value"].toDouble(node["min_val"].toDouble(0))));
+            return sp;
+        }
+        if (cls == "NSTableView") {
+            QStringList cols;
+            for (const QJsonValue& cv : node["columns"].toArray()) cols << cv.toString();
+            if (cols.isEmpty()) cols << "Name" << "Type" << "Status";
+            auto* tw = new QTableWidget(4, cols.size());
+            tw->setHorizontalHeaderLabels(cols);
+            tw->setShowGrid(false);
+            tw->setAlternatingRowColors(true);
+            tw->verticalHeader()->setVisible(false);
+            tw->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+            tw->horizontalHeader()->setStretchLastSection(true);
+            tw->setSortingEnabled(true);
+            for (int r = 0; r < 4; ++r) {
+                for (int c = 0; c < cols.size(); ++c) {
+                    tw->setItem(r, c, new QTableWidgetItem(QString("%1 #%2").arg(cols[c]).arg(r + 1)));
+                }
+            }
+            tables_.append(tw);
+            new OverlayScrollWatcher(tw);
+            return tw;
+        }
+        if (cls == "NSGlassEffectView" || cls == "NSVisualEffectView") {
+            auto* fr = new QFrame();
+            fr->setObjectName("macGlassSidebar");
+            fr->setMinimumWidth(180);
+            fr->setMaximumWidth(280);
+            auto* fl = new QVBoxLayout(fr);
+            fl->setContentsMargins(8, 10, 8, 10);
+            for (const QJsonValue& kv : kids) fl->addWidget(buildWidget(kv.toObject()));
+            return fr;
+        }
+        if (cls.contains("OutlineView")) {
+            auto* lw = new QListWidget();
+            for (const QJsonValue& kv : kids) {
+                QString t = kv.toObject()["text"].toString();
+                if (!t.isEmpty()) lw->addItem(t);
+            }
+            if (lw->count() == 0) lw->addItems({"Overview", "Inspector", "Assets"});
+            lw->setCurrentRow(0);
+            new OverlayScrollWatcher(lw);
+            return lw;
         }
         if (cls == "NSSwitch") {
             auto* sw = new MacSwitch(txt.isEmpty() ? "Toggle" : txt, node["checked"].toBool(false), dark_);
@@ -275,13 +434,30 @@ private:
         }
         if (cls == "NSEditableTextField" || cls == "NSSecureTextField" || cls == "NSSearchField") {
             auto* le = new QLineEdit();
-            le->setPlaceholderText(txt.isEmpty() ? "Enter text..." : txt);
+            le->setPlaceholderText(txt.isEmpty() ? (cls == "NSSearchField" ? "Search" : "Enter text...") : txt);
             if (cls == "NSSecureTextField") le->setEchoMode(QLineEdit::Password);
+            if (cls == "NSSearchField") {
+                le->setClearButtonEnabled(true);
+                le->setStyleSheet("QLineEdit { border-radius: 10px; padding: 4px 10px; }");
+                connect(le, &QLineEdit::textChanged, this, [this](const QString& q) {
+                    QString ql = q.trimmed().toLower();
+                    for (QTableWidget* tbl : tables_) {
+                        for (int r = 0; r < tbl->rowCount(); ++r) {
+                            bool match = ql.isEmpty();
+                            for (int c = 0; !match && c < tbl->columnCount(); ++c) {
+                                if (tbl->item(r, c) && tbl->item(r, c)->text().toLower().contains(ql)) match = true;
+                            }
+                            tbl->setRowHidden(r, !match);
+                        }
+                    }
+                });
+            }
             return le;
         }
         if (cls == "NSTextView") {
             auto* te = new QTextEdit();
             te->setPlaceholderText(txt.isEmpty() ? "Editor..." : txt);
+            new OverlayScrollWatcher(te);
             return te;
         }
         if (cls == "NSTabView") {
@@ -336,6 +512,7 @@ private:
     XcodeConsoleWindow* console_ = nullptr;
     QMap<QString, bool> stateVars_;
     QList<StateBinding> stateBindings_;
+    QList<QTableWidget*> tables_;
 };
 
 int main(int argc, char* argv[]) {

@@ -4,25 +4,40 @@
 #include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
 #include <QApplication>
+#include <QCalendarWidget>
 #include <QColor>
 #include <QComboBox>
+#include <QDialog>
 #include <QDoubleSpinBox>
 #include <QEasingCurve>
 #include <QEnterEvent>
 #include <QFont>
+#include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
+#include <QImage>
 #include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QLinearGradient>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPalette>
 #include <QPen>
+#include <QPixmap>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QSlider>
 #include <QSpinBox>
 #include <QStyle>
 #include <QStyleOptionSpinBox>
+#include <QTextCharFormat>
 #include <QTimer>
+#include <QVBoxLayout>
 #include <QVariantAnimation>
+#include <QVector>
+#include <QPair>
 #include <QWidget>
 #include <cmath>
 
@@ -499,7 +514,7 @@ inline void paintStepperCapsule(QPainter& p, const QRectF& frame, const QRect& u
 class MacStepper : public QSpinBox {
     Q_OBJECT
 public:
-    explicit MacStepper(bool dark = false, QWidget* parent = nullptr) : QSpinBox(parent) { setDarkMode(dark); }
+    explicit MacStepper(bool dark = false, QWidget* parent = nullptr) : QSpinBox(parent) { setMinimumHeight(28); setDarkMode(dark); }
     void setDarkMode(bool dark) {
         fill_ = QColor(dark ? "#3a3a3e" : "#ededf0");
         div_ = QColor(dark ? "#545458" : "#d0d0d5");
@@ -525,7 +540,7 @@ private:
 class MacDoubleStepper : public QDoubleSpinBox {
     Q_OBJECT
 public:
-    explicit MacDoubleStepper(bool dark = false, QWidget* parent = nullptr) : QDoubleSpinBox(parent) { setDarkMode(dark); }
+    explicit MacDoubleStepper(bool dark = false, QWidget* parent = nullptr) : QDoubleSpinBox(parent) { setMinimumHeight(28); setDarkMode(dark); }
     void setDarkMode(bool dark) {
         fill_ = QColor(dark ? "#3a3a3e" : "#ededf0");
         div_ = QColor(dark ? "#545458" : "#d0d0d5");
@@ -588,4 +603,447 @@ private slots:
 private:
     QAbstractScrollArea* area_;
     QTimer* timer_;
+};
+
+class MacCalendar : public QCalendarWidget {
+    Q_OBJECT
+public:
+    explicit MacCalendar(bool dark = false, QWidget* parent = nullptr) : QCalendarWidget(parent) {
+        setObjectName("macCalendar");
+        setVerticalHeaderFormat(QCalendarWidget::NoVerticalHeader);
+        setGridVisible(false);
+        setNavigationBarVisible(true);
+        setDarkMode(dark);
+    }
+    void setDarkMode(bool dark) {
+        dark_ = dark;
+        surface_ = dark ? QColor("#28282b") : QColor("#ffffff");
+        accent_ = dark ? QColor("#0a84ff") : QColor("#007aff");
+        QPalette pal;
+        QColor fg(dark ? "#f5f5f7" : "#1d1d1f");
+        pal.setColor(QPalette::Window, surface_);
+        pal.setColor(QPalette::Base, surface_);
+        pal.setColor(QPalette::AlternateBase, surface_);
+        pal.setColor(QPalette::Text, fg);
+        pal.setColor(QPalette::WindowText, fg);
+        pal.setColor(QPalette::Button, surface_);
+        pal.setColor(QPalette::ButtonText, fg);
+        setPalette(pal);
+        QTextCharFormat hdrFmt;
+        hdrFmt.setBackground(surface_);
+        hdrFmt.setForeground(QColor(dark ? "#98989d" : "#86868b"));
+        setHeaderTextFormat(hdrFmt);
+        QTextCharFormat wkFmt;
+        wkFmt.setForeground(QColor(dark ? "#b0b3b8" : "#6e6e73"));
+        setWeekdayTextFormat(Qt::Saturday, wkFmt);
+        setWeekdayTextFormat(Qt::Sunday, wkFmt);
+        update();
+    }
+protected:
+    void paintCell(QPainter* p, const QRect& rect, QDate date) const override {
+        if (date != selectedDate()) { QCalendarWidget::paintCell(p, rect, date); return; }
+        p->save();
+        p->fillRect(rect, surface_);
+        p->setRenderHint(QPainter::Antialiasing, true);
+        p->setPen(Qt::NoPen);
+        p->setBrush(accent_);
+        double r = std::min(12.0, (std::min(rect.width(), rect.height()) - 2.0) / 2.0);
+        if (r > 0) p->drawEllipse(QRectF(rect).center(), r, r);
+        p->setPen(QColor("#ffffff"));
+        p->drawText(rect, Qt::AlignCenter, QString::number(date.day()));
+        p->restore();
+    }
+private:
+    bool dark_ = false;
+    QColor surface_, accent_;
+};
+
+class ColorWheelWidget : public QWidget {
+    Q_OBJECT
+public:
+    explicit ColorWheelWidget(const QColor& initial, QWidget* parent = nullptr)
+        : QWidget(parent), color_(initial) {
+        setFixedSize(164, 164);
+        brightness_ = std::clamp(color_.isValid() ? color_.valueF() : 1.0f, 0.0f, 1.0f);
+    }
+    void setBrightness(double v) {
+        brightness_ = std::clamp(v, 0.0, 1.0);
+        float h = 0, s = 0, _v = 0, a = 1;
+        color_.getHsvF(&h, &s, &_v, &a);
+        if (h < 0) h = 0;
+        color_ = QColor::fromHsvF(h, s, float(brightness_));
+        update();
+        emit colorPicked(color_);
+    }
+    void setColorSilent(const QColor& c) {
+        if (!c.isValid()) return;
+        color_ = c;
+        brightness_ = std::clamp(double(c.valueF()), 0.0, 1.0);
+        update();
+    }
+signals:
+    void colorPicked(const QColor& c);
+protected:
+    void mousePressEvent(QMouseEvent* e) override { if (e->button() == Qt::LeftButton) pickAt(e->position()); }
+    void mouseMoveEvent(QMouseEvent* e) override { if (e->buttons() & Qt::LeftButton) pickAt(e->position()); }
+    void paintEvent(QPaintEvent*) override {
+        static QPixmap sharedWheel;
+        if (sharedWheel.isNull()) {
+            const int sz = 164;
+            QImage img(sz, sz, QImage::Format_ARGB32_Premultiplied);
+            img.fill(0);
+            double c = sz / 2.0, rad = sz / 2.0 - 4.0;
+            for (int y = 0; y < sz; ++y) {
+                for (int x = 0; x < sz; ++x) {
+                    double dx = x - c, dy = y - c, dist = std::hypot(dx, dy);
+                    if (dist <= rad) {
+                        double hue = std::fmod(std::atan2(dy, dx) * 180.0 / M_PI + 360.0, 360.0);
+                        img.setPixelColor(x, y, QColor::fromHsvF(float(hue / 360.0), float(std::min(1.0, dist / rad)), 1.0f));
+                    }
+                }
+            }
+            sharedWheel = QPixmap::fromImage(img);
+        }
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.drawPixmap(0, 0, sharedWheel);
+        double c = width() / 2.0, rad = width() / 2.0 - 4.0;
+        float h = 0, s = 0, _v = 0, a = 1;
+        color_.getHsvF(&h, &s, &_v, &a);
+        if (h < 0) h = 0;
+        double ang = h * 2.0 * M_PI;
+        double px = c + std::cos(ang) * (s * rad), py = c + std::sin(ang) * (s * rad);
+        p.setBrush(color_);
+        p.setPen(QPen(QColor("#ffffff"), 2.0));
+        p.drawEllipse(QPointF(px, py), 7.0, 7.0);
+    }
+private:
+    void pickAt(const QPointF& pos) {
+        double c = width() / 2.0, rad = width() / 2.0 - 4.0;
+        double dx = pos.x() - c, dy = pos.y() - c;
+        double dist = std::min(rad, std::hypot(dx, dy));
+        double hue = std::fmod(std::atan2(dy, dx) * 180.0 / M_PI + 360.0, 360.0);
+        color_ = QColor::fromHsvF(float(hue / 360.0), float(dist / rad), float(brightness_));
+        update();
+        emit colorPicked(color_);
+    }
+    QColor color_;
+    double brightness_ = 1.0;
+};
+
+class MacColorPanel : public QDialog {
+    Q_OBJECT
+public:
+    explicit MacColorPanel(const QColor& initial = QColor("#0a84ff"), const QString& title = "Colors",
+                           bool dark = false, QWidget* parent = nullptr)
+        : QDialog(parent), color_(initial.isValid() ? initial : QColor("#0a84ff")), dark_(dark) {
+        setWindowTitle(title);
+        setFixedWidth(290);
+        setStyleSheet(dark
+            ? "QDialog { background: #262629; color: #f5f5f7; } QLabel { color: #f5f5f7; font-size: 11px; } QLineEdit { background: #1c1c1e; border: 1px solid #3a3a3e; border-radius: 5px; color: #f5f5f7; padding: 3px 6px; }"
+            : "QDialog { background: #f2f2f7; color: #1d1d1f; } QLabel { color: #1d1d1f; font-size: 11px; } QLineEdit { background: #ffffff; border: 1px solid #d1d1d6; border-radius: 5px; color: #1d1d1f; padding: 3px 6px; }");
+        auto* lay = new QVBoxLayout(this);
+        lay->setContentsMargins(14, 12, 14, 12);
+        lay->setSpacing(10);
+
+        auto* topRow = new QHBoxLayout();
+        wheel_ = new ColorWheelWidget(color_, this);
+        brightSlider_ = new QSlider(Qt::Vertical, this);
+        brightSlider_->setRange(0, 100);
+        brightSlider_->setValue(int(color_.valueF() * 100));
+        brightSlider_->setFixedHeight(156);
+        topRow->addWidget(wheel_, 1, Qt::AlignCenter);
+        topRow->addWidget(brightSlider_);
+        lay->addLayout(topRow);
+
+        auto* hexRow = new QHBoxLayout();
+        preview_ = new QLabel();
+        preview_->setFixedSize(28, 24);
+        hexEdit_ = new QLineEdit(color_.name());
+        hexRow->addWidget(preview_);
+        hexRow->addWidget(new QLabel("Hex:"));
+        hexRow->addWidget(hexEdit_, 1);
+        lay->addLayout(hexRow);
+
+        auto* swRow = new QHBoxLayout();
+        for (const char* hex : {"#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#007aff", "#af52de"}) {
+            auto* b = new QPushButton();
+            b->setFixedSize(24, 24);
+            b->setStyleSheet(QString("background: %1; border-radius: 12px; border: 1px solid rgba(0,0,0,0.2);").arg(hex));
+            connect(b, &QPushButton::clicked, this, [this, hex]() { setColor(QColor(hex)); });
+            swRow->addWidget(b);
+        }
+        lay->addLayout(swRow);
+
+        auto* okBtn = new QPushButton("Done");
+        connect(okBtn, &QPushButton::clicked, this, &QDialog::accept);
+        lay->addWidget(okBtn, 0, Qt::AlignRight);
+
+        connect(wheel_, &ColorWheelWidget::colorPicked, this, [this](const QColor& c) { setColor(c, true); });
+        connect(brightSlider_, &QSlider::valueChanged, this, [this](int v) { wheel_->setBrightness(v / 100.0); });
+        connect(hexEdit_, &QLineEdit::editingFinished, this, [this]() {
+            QColor c(hexEdit_->text().trimmed());
+            if (c.isValid()) setColor(c);
+        });
+        setColor(color_);
+    }
+    QColor selectedColor() const { return color_; }
+signals:
+    void colorSelected(const QColor& c);
+private:
+    void setColor(const QColor& c, bool fromWheel = false) {
+        if (!c.isValid()) return;
+        color_ = c;
+        preview_->setStyleSheet(QString("background: %1; border-radius: 5px; border: 1px solid rgba(0,0,0,0.25);").arg(c.name()));
+        if (!fromWheel) wheel_->setColorSilent(c);
+        hexEdit_->blockSignals(true);
+        hexEdit_->setText(c.name());
+        hexEdit_->blockSignals(false);
+        emit colorSelected(c);
+    }
+    QColor color_;
+    bool dark_ = false;
+    ColorWheelWidget* wheel_;
+    QSlider* brightSlider_;
+    QLabel* preview_;
+    QLineEdit* hexEdit_;
+};
+
+class MacChartView : public QWidget {
+    Q_OBJECT
+public:
+    explicit MacChartView(const QVector<QPair<QString, double>>& bars, bool dark = false, QWidget* parent = nullptr)
+        : QWidget(parent), bars_(bars), dark_(dark) {
+        if (bars_.isEmpty()) bars_ = {{"CPU", 42}, {"GPU", 68}, {"MEM", 55}, {"NET", 30}};
+        setMinimumSize(320, 170);
+        setMouseTracking(true);
+    }
+    void setDarkMode(bool dark) { dark_ = dark; update(); }
+protected:
+    void mouseMoveEvent(QMouseEvent* e) override {
+        int nh = -1;
+        for (int i = 0; i < barRects_.size(); ++i) if (barRects_[i].contains(e->position())) nh = i;
+        if (nh != hoverBar_) { hoverBar_ = nh; update(); }
+        QWidget::mouseMoveEvent(e);
+    }
+    void leaveEvent(QEvent* e) override { hoverBar_ = -1; update(); QWidget::leaveEvent(e); }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        double w = width(), h = height();
+        p.setBrush(dark_ ? QColor(255, 255, 255, 10) : QColor("#ffffff"));
+        p.setPen(QPen(dark_ ? QColor(255, 255, 255, 24) : QColor(0, 0, 0, 20), 1.0));
+        p.drawRoundedRect(QRectF(0.5, 0.5, w - 1.0, h - 1.0), 10.0, 10.0);
+        double maxV = 1.0;
+        for (const auto& b : bars_) maxV = std::max(maxV, b.second);
+        double padL = 24.0, padR = 18.0, padT = 22.0, padB = 30.0;
+        double plotW = std::max(40.0, w - padL - padR), plotH = std::max(40.0, h - padT - padB);
+        double step = plotW / std::max(1, int(bars_.size()));
+        double bw = std::min(44.0, step * 0.58);
+        barRects_.clear();
+        for (int i = 0; i < bars_.size(); ++i) {
+            double bh = (bars_[i].second / maxV) * plotH;
+            double bx = padL + i * step + (step - bw) / 2.0;
+            double by = padT + (plotH - bh);
+            QRectF br(bx, by, bw, bh);
+            barRects_.append(br);
+            QLinearGradient gr(bx, by, bx, by + bh);
+            bool hov = (i == hoverBar_);
+            gr.setColorAt(0.0, QColor(hov ? (dark_ ? "#409cff" : "#3395ff") : (dark_ ? "#0a84ff" : "#007aff")));
+            gr.setColorAt(1.0, QColor(hov ? "#70b5ff" : (dark_ ? "#0055d4" : "#3898ff")));
+            p.setBrush(gr);
+            p.setPen(Qt::NoPen);
+            p.drawRoundedRect(br, 5.0, 5.0);
+            p.setPen(dark_ ? QColor("#dce2ee") : QColor("#1d1d1f"));
+            p.drawText(QRectF(bx - 18.0, padT + plotH + 4.0, bw + 36.0, 18.0), Qt::AlignCenter, bars_[i].first);
+        }
+    }
+private:
+    QVector<QPair<QString, double>> bars_;
+    QVector<QRectF> barRects_;
+    bool dark_ = false;
+    int hoverBar_ = -1;
+};
+
+class MacLottieView : public QWidget {
+    Q_OBJECT
+public:
+    explicit MacLottieView(const QString& anim = "pulse", bool dark = false, QWidget* parent = nullptr)
+        : QWidget(parent), anim_(anim), dark_(dark) {
+        setFixedSize(116, 116);
+        setCursor(Qt::PointingHandCursor);
+        setToolTip(QString("Lottie: %1 (click to pause/play)").arg(anim));
+        timer_ = new QTimer(this);
+        connect(timer_, &QTimer::timeout, this, [this]() {
+            if (playing_) { phase_ = std::fmod(phase_ + 0.05, 1.0); update(); }
+        });
+    }
+    void setAppNap(bool nap) {
+        appNap_ = nap;
+        if (appNap_) timer_->stop();
+        else if (playing_ && isVisible() && !timer_->isActive()) timer_->start(33);
+    }
+protected:
+    void showEvent(QShowEvent* e) override { if (playing_ && !appNap_ && !timer_->isActive()) timer_->start(33); QWidget::showEvent(e); }
+    void hideEvent(QHideEvent* e) override { timer_->stop(); QWidget::hideEvent(e); }
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton) {
+            playing_ = !playing_;
+            if (playing_ && !appNap_ && !timer_->isActive()) timer_->start(33);
+            else timer_->stop();
+            update();
+        }
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        double cx = width() / 2.0, cy = height() / 2.0;
+        QColor accent(dark_ ? "#0a84ff" : "#007aff");
+        for (int r = 0; r < 2; ++r) {
+            double t = std::fmod(phase_ + r * 0.5, 1.0);
+            QColor c = accent;
+            c.setAlpha(int((1.0 - t) * 160));
+            p.setPen(QPen(c, 2.2));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(QPointF(cx, cy), 18.0 + t * 34.0, 18.0 + t * 34.0);
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(accent);
+        p.drawEllipse(QPointF(cx, cy), 18.0, 18.0);
+        double ang = phase_ * 2.0 * M_PI;
+        p.setPen(QPen(QColor("#ffffff"), 2.2, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(cx - std::cos(ang) * 7.0, cy - std::sin(ang) * 7.0),
+                   QPointF(cx + std::cos(ang) * 7.0, cy + std::sin(ang) * 7.0));
+    }
+private:
+    QString anim_;
+    bool dark_ = false, playing_ = true, appNap_ = false;
+    double phase_ = 0.0;
+    QTimer* timer_;
+};
+
+class MacLevelIndicator : public QWidget {
+    Q_OBJECT
+public:
+    MacLevelIndicator(int val = 3, int maxVal = 5, bool dark = false, QWidget* parent = nullptr)
+        : QWidget(parent), maxVal_(std::clamp(maxVal, 1, 12)), val_(std::clamp(val, 0, maxVal_)), dark_(dark) {
+        setFixedSize(maxVal_ * 22 + 4, 20);
+        setFocusPolicy(Qt::StrongFocus);
+        setCursor(Qt::PointingHandCursor);
+    }
+    int value() const { return val_; }
+signals:
+    void levelChanged(int v);
+protected:
+    void keyPressEvent(QKeyEvent* e) override {
+        if (e->key() == Qt::Key_Left) { val_ = std::max(0, val_ - 1); update(); emit levelChanged(val_); return; }
+        if (e->key() == Qt::Key_Right) { val_ = std::min(maxVal_, val_ + 1); update(); emit levelChanged(val_); return; }
+        QWidget::keyPressEvent(e);
+    }
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton) {
+            double gap = 3.0, segW = (width() - 4.0 - gap * (maxVal_ - 1)) / maxVal_;
+            val_ = std::clamp(int((e->position().x() - 2.0) / (segW + gap)) + 1, 0, maxVal_);
+            update();
+            emit levelChanged(val_);
+        }
+    }
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        double gap = 3.0, segW = (width() - 4.0 - gap * (maxVal_ - 1)) / maxVal_;
+        QColor offCol = dark_ ? QColor(255, 255, 255, 32) : QColor(0, 0, 0, 26);
+        for (int i = 0; i < maxVal_; ++i) {
+            QColor col = offCol;
+            if (i < val_) col = (i >= maxVal_ - 1) ? QColor("#ff3b30") : (i >= maxVal_ - 2 ? QColor("#ff9f0a") : QColor(dark_ ? "#30d158" : "#34c759"));
+            p.setPen(Qt::NoPen);
+            p.setBrush(col);
+            p.drawRoundedRect(QRectF(2.0 + i * (segW + gap), 3.0, segW, height() - 6.0), 3.0, 3.0);
+        }
+    }
+private:
+    int maxVal_, val_;
+    bool dark_ = false;
+};
+
+class MacPathControl : public QWidget {
+    Q_OBJECT
+public:
+    MacPathControl(const QString& path, bool dark = false, QWidget* parent = nullptr) : QWidget(parent) {
+        auto* lay = new QHBoxLayout(this);
+        lay->setContentsMargins(6, 2, 6, 2);
+        lay->setSpacing(2);
+        QStringList segs{"Macintosh HD"};
+        for (const QString& s : path.split('/', Qt::SkipEmptyParts)) segs << s;
+        QString txt = dark ? "#e5e9f0" : "#1d1d1f", hov = dark ? "#0a84ff" : "#007aff";
+        for (int i = 0; i < segs.size(); ++i) {
+            if (i > 0) {
+                auto* ch = new QLabel("›");
+                ch->setStyleSheet("color: #8e8e93; font-size: 13px; background: transparent;");
+                lay->addWidget(ch);
+            }
+            auto* b = new QPushButton(segs[i]);
+            b->setFlat(true);
+            b->setCursor(Qt::PointingHandCursor);
+            b->setStyleSheet(QString("QPushButton { background: transparent; border: none; color: %1; font-size: 12px; font-weight: %2; padding: 2px 4px; } QPushButton:hover { color: %3; }")
+                                 .arg(txt, i == segs.size() - 1 ? "600" : "400", hov));
+            connect(b, &QPushButton::clicked, this, [this, s = segs[i]]() { emit segmentClicked(s); });
+            lay->addWidget(b);
+        }
+        lay->addStretch(1);
+    }
+signals:
+    void segmentClicked(const QString& seg);
+};
+
+class MacTokenField : public QWidget {
+    Q_OBJECT
+public:
+    MacTokenField(const QStringList& tokens, bool dark = false, QWidget* parent = nullptr)
+        : QWidget(parent), tokens_(tokens), dark_(dark) {
+        lay_ = new QHBoxLayout(this);
+        lay_->setContentsMargins(6, 4, 6, 4);
+        lay_->setSpacing(4);
+        input_ = new QLineEdit();
+        input_->setPlaceholderText("Add token...");
+        connect(input_, &QLineEdit::returnPressed, this, [this]() {
+            QString v = input_->text().trimmed();
+            if (!v.isEmpty() && !tokens_.contains(v)) {
+                tokens_.append(v);
+                input_->clear();
+                rebuild();
+                emit tokensChanged(tokens_);
+            }
+        });
+        rebuild();
+    }
+signals:
+    void tokensChanged(const QStringList& toks);
+private:
+    void rebuild() {
+        while (lay_->count() > 0) {
+            QLayoutItem* it = lay_->takeAt(0);
+            if (it->widget() && it->widget() != input_) it->widget()->deleteLater();
+            delete it;
+        }
+        QString bg = dark_ ? "rgba(10,132,255,0.28)" : "rgba(0,122,255,0.14)";
+        QString fg = dark_ ? "#64b5ff" : "#0066cc";
+        for (const QString& t : tokens_) {
+            auto* b = new QPushButton(t + "  ×");
+            b->setCursor(Qt::PointingHandCursor);
+            b->setStyleSheet(QString("QPushButton { background: %1; color: %2; border: none; border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 600; }").arg(bg, fg));
+            connect(b, &QPushButton::clicked, this, [this, t]() {
+                tokens_.removeAll(t);
+                rebuild();
+                emit tokensChanged(tokens_);
+            });
+            lay_->addWidget(b);
+        }
+        input_->setStyleSheet(QString("border: none; background: transparent; color: %1; font-size: 12px; min-width: 70px;").arg(dark_ ? "#f5f5f7" : "#1d1d1f"));
+        lay_->addWidget(input_, 1);
+    }
+    QStringList tokens_;
+    bool dark_ = false;
+    QHBoxLayout* lay_;
+    QLineEdit* input_;
 };

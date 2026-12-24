@@ -6,6 +6,8 @@
 #include <QComboBox>
 #include <QCommandLineParser>
 #include <QCoreApplication>
+#include <QDate>
+#include <QDateEdit>
 #include <QDir>
 #include <QEvent>
 #include <QFile>
@@ -26,6 +28,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QSizePolicy>
 #include <QSlider>
 #include <QSplitter>
 #include <QTabWidget>
@@ -91,7 +94,9 @@ public:
 
         QJsonArray kids = rootNode["children"].toArray();
         for (const QJsonValue& kv : kids) {
-            bodyLay->addWidget(buildWidget(kv.toObject()));
+            QWidget* kw = buildWidget(kv.toObject());
+            if (kw->property("macCenter").toBool()) bodyLay->addWidget(kw, 0, Qt::AlignHCenter);
+            else bodyLay->addWidget(kw);
         }
         sLay->addWidget(bodyHost, 1);
         outer->addWidget(shell_);
@@ -106,6 +111,7 @@ public:
         appNap_ = nap;
         appNapDeep_ = deep;
         for (auto* sp : findChildren<MacSpinner*>()) sp->setAppNap(nap);
+        for (auto* lt : findChildren<MacLottieView*>()) lt->setAppNap(nap);
         if (console_) console_->setAppNapState(nap, deep);
         emitLog(nap ? "[App Nap] Entered low-power state (timers suspended)"
                     : "[App Nap] Resumed active state (full timer rate)");
@@ -266,6 +272,34 @@ private:
 
     QWidget* buildWidget(const QJsonObject& node) {
         QWidget* w = buildInner(node);
+        if (node.contains("frame_size")) {
+            QJsonValue fs = node["frame_size"];
+            int fw = 0, fh = 0;
+            if (fs.isObject()) {
+                fw = fs.toObject()["w"].toInt(0);
+                fh = fs.toObject()["h"].toInt(0);
+            } else if (fs.isArray() && fs.toArray().size() >= 2) {
+                fw = fs.toArray()[0].toInt(0);
+                fh = fs.toArray()[1].toInt(0);
+            }
+            if (fw > 0) w->setMinimumWidth(fw);
+            if (fh > 0) w->setMinimumHeight(fh);
+        }
+        QString badgeTxt = node["badge"].toString();
+        if (!badgeTxt.isEmpty()) {
+            auto* wrap = new QWidget();
+            wrap->setProperty("macCenter", w->property("macCenter"));
+            auto* gl = new QGridLayout(wrap);
+            gl->setContentsMargins(0, 4, 6, 0);
+            gl->addWidget(w, 0, 0);
+            auto* pill = new QLabel(badgeTxt);
+            pill->setAlignment(Qt::AlignCenter);
+            pill->setStyleSheet(
+                "QLabel { background: #ff3b30; color: #ffffff; font-size: 10px; font-weight: 700; "
+                "border-radius: 8px; padding: 1px 6px; min-width: 16px; min-height: 16px; }");
+            gl->addWidget(pill, 0, 0, Qt::AlignTop | Qt::AlignRight);
+            w = wrap;
+        }
         if (node.contains("visible_if")) {
             QString k = node["visible_if"].toString();
             stateBindings_.append({w, k, false});
@@ -293,16 +327,23 @@ private:
             box->setObjectName("macContentCard");
             auto* vl = new QVBoxLayout(box);
             vl->setContentsMargins(12, 10, 12, 10);
+            vl->setSpacing(8);
             if (!txt.isEmpty()) {
                 auto* hdr = new QLabel(txt);
                 hdr->setStyleSheet("font-weight: 600; font-size: 12px;");
                 vl->addWidget(hdr);
             }
-            for (const QJsonValue& kv : kids) vl->addWidget(buildWidget(kv.toObject()));
+            for (const QJsonValue& kv : kids) {
+                QWidget* kw = buildWidget(kv.toObject());
+                if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
+                else vl->addWidget(kw);
+            }
             return box;
         }
         if (cls == "NSButton") {
             auto* b = new QPushButton(txt.isEmpty() ? "Button" : txt);
+            b->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+            b->setProperty("macCenter", true);
             QString st = node["btn_style"].toString();
             if (st == "primary") b->setObjectName("primaryBtn");
             else if (st == "destructive") b->setObjectName("destructiveBtn");
@@ -320,6 +361,8 @@ private:
             }
             if (segs.isEmpty()) segs << "Overview" << "Telemetry" << "Logs";
             auto* sc = new MacSegmentedControl(segs, dark_);
+            sc->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+            sc->setProperty("macCenter", true);
             connect(sc, &MacSegmentedControl::segmentChanged, this, [this](int idx, const QString& lbl) {
                 emitLog(QString("NSSegmentedControl -> [%1] '%2'").arg(idx).arg(lbl));
             });
@@ -363,12 +406,13 @@ private:
             tw->verticalHeader()->setVisible(false);
             tw->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
             tw->horizontalHeader()->setStretchLastSection(true);
-            tw->setSortingEnabled(true);
+            tw->setSortingEnabled(false);
             for (int r = 0; r < 4; ++r) {
                 for (int c = 0; c < cols.size(); ++c) {
                     tw->setItem(r, c, new QTableWidgetItem(QString("%1 #%2").arg(cols[c]).arg(r + 1)));
                 }
             }
+            tw->setSortingEnabled(true);
             tables_.append(tw);
             new OverlayScrollWatcher(tw);
             return tw;
@@ -469,10 +513,114 @@ private:
             }
             return tw;
         }
+        if (cls == "NSDatePicker") {
+            auto* de = new QDateEdit(QDate::currentDate());
+            de->setCalendarPopup(true);
+            de->setDisplayFormat("dd MMM yyyy");
+            de->setCalendarWidget(new MacCalendar(dark_));
+            de->setMinimumWidth(150);
+            de->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+            de->setProperty("macCenter", true);
+            connect(de, &QDateEdit::dateChanged, this, [this](const QDate& d) {
+                emitLog(QString("NSDatePicker -> %1").arg(d.toString(Qt::ISODate)));
+            });
+            return de;
+        }
+        if (cls == "NSColorWell") {
+            auto* cw = new QPushButton();
+            cw->setFixedSize(46, 26);
+            cw->setProperty("macCenter", true);
+            auto* col = new QColor(node["color"].toString("#0a84ff"));
+            if (!col->isValid()) *col = QColor("#0a84ff");
+            auto applySwatch = [cw, col]() {
+                cw->setStyleSheet(QString(
+                    "QPushButton { background: %1; border: 2px solid rgba(128,128,128,0.35); border-radius: 6px; padding: 0; }"
+                    "QPushButton:hover { border-color: #007aff; }").arg(col->name()));
+            };
+            applySwatch();
+            connect(cw, &QPushButton::clicked, this, [this, cw, col, applySwatch, txt]() {
+                MacColorPanel dlg(*col, txt.isEmpty() ? "Colors" : txt, dark_, this);
+                if (dlg.exec() == QDialog::Accepted) {
+                    *col = dlg.selectedColor();
+                    applySwatch();
+                    emitLog(QString("NSColorWell -> %1").arg(col->name()));
+                }
+            });
+            connect(cw, &QObject::destroyed, [col]() { delete col; });
+            return cw;
+        }
+        if (cls == "MacChartView" || cls == "Chart") {
+            QVector<QPair<QString, double>> bars;
+            for (const QJsonValue& bv : node["bars"].toArray()) {
+                QJsonObject bo = bv.toObject();
+                bars.append({bo["label"].toString("Item"), bo["value"].toDouble(50.0)});
+            }
+            if (bars.isEmpty()) {
+                bars = {{"SwiftUI", 88.0}, {"AppKit", 74.0}, {"Metal", 95.0}, {"Qt6 C++", 92.0}};
+            }
+            return new MacChartView(bars, dark_);
+        }
+        if (cls == "MacLottieView" || cls == "LottieView") {
+            auto* lt = new MacLottieView(txt.isEmpty() ? "pulse" : txt, dark_);
+            lt->setProperty("macCenter", true);
+            return lt;
+        }
+        if (cls == "NSLevelIndicator") {
+            auto* li = new MacLevelIndicator(int(node["value"].toDouble(3)), int(node["max_val"].toDouble(5)), dark_);
+            li->setProperty("macCenter", true);
+            connect(li, &MacLevelIndicator::levelChanged, this, [this](int v) {
+                emitLog(QString("NSLevelIndicator -> %1").arg(v));
+            });
+            return li;
+        }
+        if (cls == "NSPathControl") {
+            auto* pc = new MacPathControl(txt.isEmpty() ? "/Users/Sam/Projects/MacOS" : txt, dark_);
+            connect(pc, &MacPathControl::segmentClicked, this, [this](const QString& seg) {
+                emitLog(QString("NSPathControl clicked -> '%1'").arg(seg));
+            });
+            return pc;
+        }
+        if (cls == "NSTokenField") {
+            QStringList toks;
+            for (const QJsonValue& tv : node["tokens"].toArray()) toks << tv.toString();
+            if (toks.isEmpty() && !txt.isEmpty()) {
+                for (const QString& s : txt.split(',')) {
+                    if (!s.trimmed().isEmpty()) toks << s.trimmed();
+                }
+            }
+            if (toks.isEmpty()) toks << "macOS" << "SwiftUI" << "Qt6";
+            auto* tf = new MacTokenField(toks, dark_);
+            connect(tf, &MacTokenField::tokensChanged, this, [this](const QStringList& cur) {
+                emitLog(QString("NSTokenField -> [%1]").arg(cur.join(", ")));
+            });
+            return tf;
+        }
+        if (cls == "NSImageView") {
+            bool isSf = node["is_sf_symbol"].toBool(false) || txt.startsWith("sf:");
+            QString symName = txt.startsWith("sf:") ? txt.mid(3) : txt;
+            auto* card = new QLabel(isSf ? QString("✦ %1").arg(symName.isEmpty() ? "star.fill" : symName)
+                                         : (txt.isEmpty() ? "Image" : txt));
+            card->setAlignment(Qt::AlignCenter);
+            card->setProperty("macCenter", true);
+            card->setStyleSheet(dark_
+                ? "QLabel { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 8px 14px; color: #0a84ff; font-weight: 600; font-size: 13px; }"
+                : "QLabel { background: rgba(0,122,255,0.08); border: 1px solid rgba(0,122,255,0.22); border-radius: 10px; padding: 8px 14px; color: #007aff; font-weight: 600; font-size: 13px; }");
+            return card;
+        }
         if (cls == "NSZStackView") {
             auto* zb = new QFrame();
             auto* gl = new QGridLayout(zb);
-            for (const QJsonValue& kv : kids) gl->addWidget(buildWidget(kv.toObject()), 0, 0, Qt::AlignCenter);
+            QString za = node["z_align"].toString("center").toLower();
+            Qt::Alignment align = Qt::AlignCenter;
+            if (za == "top") align = Qt::AlignTop | Qt::AlignHCenter;
+            else if (za == "bottom") align = Qt::AlignBottom | Qt::AlignHCenter;
+            else if (za == "leading") align = Qt::AlignLeft | Qt::AlignVCenter;
+            else if (za == "trailing") align = Qt::AlignRight | Qt::AlignVCenter;
+            else if (za == "topleading") align = Qt::AlignTop | Qt::AlignLeft;
+            else if (za == "toptrailing") align = Qt::AlignTop | Qt::AlignRight;
+            else if (za == "bottomleading") align = Qt::AlignBottom | Qt::AlignLeft;
+            else if (za == "bottomtrailing") align = Qt::AlignBottom | Qt::AlignRight;
+            for (const QJsonValue& kv : kids) gl->addWidget(buildWidget(kv.toObject()), 0, 0, align);
             return zb;
         }
         if (cls.contains("TextField")) {
@@ -495,7 +643,11 @@ private:
         } else {
             auto* vl = new QVBoxLayout(box);
             vl->setSpacing(10);
-            for (const QJsonValue& kv : kids) vl->addWidget(buildWidget(kv.toObject()));
+            for (const QJsonValue& kv : kids) {
+                QWidget* kw = buildWidget(kv.toObject());
+                if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
+                else vl->addWidget(kw);
+            }
         }
         return box;
     }

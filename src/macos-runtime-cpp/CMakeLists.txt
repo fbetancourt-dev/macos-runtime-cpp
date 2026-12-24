@@ -1,0 +1,19 @@
+cmake_minimum_required(VERSION 3.20)
+project(macos_runtime_cpp VERSION 1.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+
+add_executable(macos-runtime-cpp
+    src/main.cpp
+    src/MacChrome.hpp
+    src/XcodeConsoleWindow.hpp
+)
+
+target_include_directories(macos-runtime-cpp PRIVATE src)
+target_link_libraries(macos-runtime-cpp PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+
+install(TARGETS macos-runtime-cpp RUNTIME DESTINATION bin)

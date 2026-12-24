@@ -239,6 +239,7 @@ private:
         pal.setColor(QPalette::Window, dark_ ? QColor("#1c1c1e") : QColor("#f2f2f7"));
         pal.setColor(QPalette::WindowText, dark_ ? QColor("#f0f3f8") : QColor("#1d1d1f"));
         setPalette(pal);
+        qApp->setPalette(pal);
         if (dark_) {
             shell_->setStyleSheet(
                 "QFrame#macRuntimeShell { background: #1c1c1e; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; }"
@@ -266,8 +267,8 @@ private:
                 "QGroupBox { border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #9ea8ba; font-size: 11px; font-weight: 600; }"
                 "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
                 "QTabWidget::tab-bar { alignment: center; }"
-                "QTabWidget::pane { background: transparent; border: none; padding: 6px 0 0 0; margin-top: 4px; }"
-                "QTabWidget > QStackedWidget { background: transparent; }"
+                "QTabWidget::pane { background: #1c1c1e; border: 1px solid rgba(255,255,255,0.10); border-radius: 10px; padding: 10px; margin-top: 4px; }"
+                "QTabWidget > QStackedWidget { background: #1c1c1e; }"
                 "QTabBar::tab { background: transparent; color: #9ea8ba; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: rgba(255,255,255,0.16); color: #f5f7fa; font-weight: 600; }"
                 "QProgressBar { background: rgba(255,255,255,0.12); border: none; border-radius: 3px; max-height: 6px; }"
@@ -314,7 +315,7 @@ private:
                 "QGroupBox { border: 1px solid rgba(0,0,0,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #6e6e73; font-size: 11px; font-weight: 600; }"
                 "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
                 "QTabWidget::tab-bar { alignment: center; }"
-                "QTabWidget::pane { background: transparent; border: none; padding: 6px 0 0 0; margin-top: 4px; }"
+                "QTabWidget::pane { background: rgba(255,255,255,0.55); border: 1px solid rgba(0,0,0,0.09); border-radius: 10px; padding: 10px; margin-top: 4px; }"
                 "QTabWidget > QStackedWidget { background: transparent; }"
                 "QTabBar::tab { background: transparent; color: #6e6e73; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.08); font-weight: 600; }"

@@ -210,6 +210,9 @@ public:
         btnClose_->setActiveMix(mix);
         btnMin_->setActiveMix(mix);
         btnMax_->setActiveMix(mix);
+        if (!active) {
+            setGroupHovered(false);
+        }
     }
 
 protected:
@@ -418,8 +421,9 @@ protected:
         if (e->button() == Qt::LeftButton) {
             int pIdx = pressedIndex_;
             pressedIndex_ = -1;
-            int idx = indexAt(e->position().x());
-            if (pIdx >= 0 && idx == pIdx && idx != activeIndex_) {
+            bool inside = rect().contains(e->position().toPoint());
+            int idx = inside ? indexAt(e->position().x()) : -1;
+            if (inside && pIdx >= 0 && idx == pIdx && idx != activeIndex_) {
                 activeIndex_ = idx;
                 slideAnim_->stop();
                 slideAnim_->setStartValue(pillPos_);

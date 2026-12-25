@@ -174,7 +174,7 @@ static void clearGlobalMenuDBus() {
     if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered("org.macos.GlobalMenu")) return;
     QDBusInterface iface("org.macos.GlobalMenu", "/org/macos/GlobalMenu", "org.macos.GlobalMenu", bus);
     if (iface.isValid()) {
-        iface.call(QDBus::NoBlock, "ClearMenu");
+        iface.call(QDBus::NoBlock, "ClearMenu", QString::number(QCoreApplication::applicationPid()));
     }
 }
 
@@ -198,16 +198,23 @@ public slots:
     void onActionTriggered(const QString& actionId) {
         if (!menu_) return;
         QStringList parts = actionId.split(':');
-        if (parts.size() < 2) return;
-        bool ok1 = false, ok2 = false;
-        int mIdx = parts[0].toInt(&ok1);
-        int iIdx = parts[1].toInt(&ok2);
-        if (!ok1 || !ok2) return;
-        if (mIdx < 0 || mIdx >= int(menu_->items.size())) return;
-        ShimMenu* sub = menu_->items[mIdx].submenu;
-        if (!sub || iIdx < 0 || iIdx >= int(sub->items.size())) return;
-        const auto& it = sub->items[iIdx];
-        if (it.cb) it.cb(it.userData);
+        if (parts.size() < 3) return;
+        bool okPid = false;
+        qint64 targetPid = parts[0].toLongLong(&okPid);
+        if (!okPid || targetPid != QCoreApplication::applicationPid()) return;
+
+        ShimMenu* cur = menu_;
+        for (int p = 1; p < parts.size(); ++p) {
+            bool okIdx = false;
+            int idx = parts[p].toInt(&okIdx);
+            if (!okIdx || !cur || idx < 0 || idx >= int(cur->items.size())) return;
+            const auto& it = cur->items[idx];
+            if (p == parts.size() - 1) {
+                if (it.cb) it.cb(it.userData);
+                return;
+            }
+            cur = it.submenu;
+        }
     }
 
 private:
@@ -228,6 +235,7 @@ static bool publishGlobalMenuDBus(const QString& appName, ShimMenu* menu) {
         g_menuListener->setMenu(menu);
     }
     QJsonObject payload;
+    payload["pid"] = QCoreApplication::applicationPid();
     payload["app"] = appName;
     payload["menus"] = serializeMenuItems(menu);
     iface.call(QDBus::NoBlock, "SetMenu", QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact)));
@@ -267,6 +275,7 @@ public:
         setWindowTitle(title);
         setWindowFlags(Qt::FramelessWindowHint | Qt::Window);
         setAttribute(Qt::WA_TranslucentBackground, true);
+        setAttribute(Qt::WA_DeleteOnClose, true);
         setMinimumSize(360, 240);
         resize(w, h);
 
@@ -309,6 +318,7 @@ public:
         shellLayout_->addWidget(tbar);
 
         contentHost_ = new QWidget(shell_);
+        contentHost_->setProperty("macWindowContentHost", true);
         contentLayout_ = new QVBoxLayout(contentHost_);
         contentLayout_->setContentsMargins(12, 12, 12, 12);
         contentLayout_->setSpacing(0);
@@ -721,6 +731,11 @@ MacWindowHandle mac_window_create(const char* title, int width, int height, int 
                              dark != 0);
     if (g_activeShimApp) {
         g_activeShimApp->windows.push_back(w);
+        QObject::connect(w, &QObject::destroyed, [w]() {
+            if (!g_activeShimApp) return;
+            auto& ws = g_activeShimApp->windows;
+            ws.erase(std::remove(ws.begin(), ws.end(), w), ws.end());
+        });
         if (g_activeShimApp->mainMenu && !publishGlobalMenuDBus("macOS App", g_activeShimApp->mainMenu)) {
             w->setShimMenu(g_activeShimApp->mainMenu);
         }
@@ -796,6 +811,10 @@ void mac_view_set_frame(MacViewHandle view, int x, int y, int width, int height,
     auto* w = static_cast<QWidget*>(view);
     if (!w) return;
     if (QWidget* p = w->parentWidget()) {
+        if (p->property("macWindowContentHost").toBool()) {
+            w->setFixedSize(width, height);
+            return;
+        }
         if (p->layout()) {
             delete p->layout();
         }

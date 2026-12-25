@@ -596,6 +596,7 @@ struct ShimApp {
     std::vector<std::string> argvStrings;
     std::vector<char*> argvPtrs;
     ShimMenu* mainMenu = nullptr;
+    QTimer* idleTimer = nullptr;
     std::vector<ShimWindow*> windows;
 };
 
@@ -698,13 +699,19 @@ void mac_app_set_main_menu(MacAppHandle app, MacMenuHandle menu) {
 
 void mac_app_set_idle_tick(MacAppHandle app, MacCallback cb, void* user_data) {
     auto* sa = static_cast<ShimApp*>(app);
-    if (!sa || !sa->qapp || !cb) return;
-    auto* timer = new QTimer(sa->qapp.get());
-    timer->setInterval(16);
-    QObject::connect(timer, &QTimer::timeout, sa->qapp.get(), [cb, user_data]() {
+    if (!sa || !sa->qapp) return;
+    if (sa->idleTimer) {
+        sa->idleTimer->stop();
+        sa->idleTimer->deleteLater();
+        sa->idleTimer = nullptr;
+    }
+    if (!cb) return;
+    sa->idleTimer = new QTimer(sa->qapp.get());
+    sa->idleTimer->setInterval(16);
+    QObject::connect(sa->idleTimer, &QTimer::timeout, sa->qapp.get(), [cb, user_data]() {
         cb(user_data);
     });
-    timer->start();
+    sa->idleTimer->start();
 }
 
 MacMenuHandle mac_menu_create(const char* title) {

@@ -146,12 +146,64 @@ static QJsonArray serializeMenuItems(ShimMenu* sm) {
     return arr;
 }
 
+static void clearGlobalMenuDBus() {
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return;
+    QDBusInterface iface("org.macos.GlobalMenu", "/org/macos/GlobalMenu", "org.macos.GlobalMenu", bus);
+    if (iface.isValid()) {
+        iface.call("ClearMenu");
+    }
+}
+
+class GlobalMenuListener : public QObject {
+    Q_OBJECT
+public:
+    explicit GlobalMenuListener(ShimMenu* menu, QObject* parent = nullptr)
+        : QObject(parent), menu_(menu) {
+        QDBusConnection::sessionBus().connect(
+            "org.macos.GlobalMenu",
+            "/org/macos/GlobalMenu",
+            "org.macos.GlobalMenu",
+            "ActionTriggered",
+            this,
+            SLOT(onActionTriggered(QString))
+        );
+    }
+    void setMenu(ShimMenu* menu) { menu_ = menu; }
+
+public slots:
+    void onActionTriggered(const QString& actionId) {
+        if (!menu_) return;
+        QStringList parts = actionId.split(':');
+        if (parts.size() < 2) return;
+        bool ok1 = false, ok2 = false;
+        int mIdx = parts[0].toInt(&ok1);
+        int iIdx = parts[1].toInt(&ok2);
+        if (!ok1 || !ok2) return;
+        if (mIdx < 0 || mIdx >= int(menu_->items.size())) return;
+        ShimMenu* sub = menu_->items[mIdx].submenu;
+        if (!sub || iIdx < 0 || iIdx >= int(sub->items.size())) return;
+        const auto& it = sub->items[iIdx];
+        if (it.cb) it.cb(it.userData);
+    }
+
+private:
+    ShimMenu* menu_ = nullptr;
+};
+
+static GlobalMenuListener* g_menuListener = nullptr;
+
 static bool publishGlobalMenuDBus(const QString& appName, ShimMenu* menu) {
     if (!menu) return false;
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) return false;
     QDBusInterface iface("org.macos.GlobalMenu", "/org/macos/GlobalMenu", "org.macos.GlobalMenu", bus);
     if (!iface.isValid()) return false;
+    if (!g_menuListener) {
+        g_menuListener = new GlobalMenuListener(menu, qApp);
+    } else {
+        g_menuListener->setMenu(menu);
+    }
     QJsonObject payload;
     payload["app"] = appName;
     payload["menus"] = serializeMenuItems(menu);
@@ -480,6 +532,9 @@ MacAppHandle mac_app_init(int argc, char** argv) {
     }
     sa->argcStorage = argc ? argc : 1;
     g_activeShimApp = sa;
+    QObject::connect(sa->qapp.get(), &QCoreApplication::aboutToQuit, []() {
+        clearGlobalMenuDBus();
+    });
     return static_cast<MacAppHandle>(sa);
 }
 
@@ -1000,3 +1055,5 @@ MacViewHandle mac_levelindicator_create(int value, int max_val, int dark) {
 }
 
 } // extern "C"
+
+#include "MacOSShim.moc"

@@ -13,6 +13,7 @@
 #include <QDBusMessage>
 #include <QDir>
 #include <QDoubleSpinBox>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
@@ -504,16 +505,21 @@ protected:
         }
     }
 
-    void endSystemMoveSync() {
+    void endSystemMoveSync(bool force = false) {
         if (!movingBySystem_) return;
+        if (!force && dragClock_.isValid() && dragClock_.elapsed() < 180) return;
         movingBySystem_ = false;
         bool active = isActiveWindow();
         if (traffic_) traffic_->setWindowActive(active);
         applyFocusAndMaximizeStyle();
+        if (!active && QApplication::activeWindow() == nullptr) {
+            clearGlobalMenuDBus();
+        }
     }
 
     bool beginSystemMoveOrDrag(const QPoint& globalPos) {
         movingBySystem_ = true;
+        dragClock_.restart();
         if (windowHandle() && windowHandle()->startSystemMove()) {
             return true;
         }
@@ -635,7 +641,7 @@ protected:
         if (e->type() == QEvent::ActivationChange) {
             bool active = isActiveWindow();
             if (active) {
-                movingBySystem_ = false;
+                endSystemMoveSync(true);
                 if (traffic_) traffic_->setWindowActive(true);
                 applyFocusAndMaximizeStyle();
                 if (ShimMenu* mm = getActiveMainMenu()) {
@@ -645,12 +651,12 @@ protected:
                 if (!movingBySystem_) {
                     if (traffic_) traffic_->setWindowActive(false);
                     applyFocusAndMaximizeStyle();
+                    QTimer::singleShot(120, this, []() {
+                        if (QApplication::activeWindow() == nullptr) {
+                            clearGlobalMenuDBus();
+                        }
+                    });
                 }
-                QTimer::singleShot(120, this, []() {
-                    if (QApplication::activeWindow() == nullptr) {
-                        clearGlobalMenuDBus();
-                    }
-                });
             }
         } else if (e->type() == QEvent::WindowStateChange) {
             applyFocusAndMaximizeStyle();
@@ -664,6 +670,7 @@ private:
     bool dragging_ = false;
     bool tbarPressed_ = false;
     bool movingBySystem_ = false;
+    QElapsedTimer dragClock_;
     QPoint dragPos_;
     QPoint pressGlobalPos_;
     QVBoxLayout* outer_ = nullptr;

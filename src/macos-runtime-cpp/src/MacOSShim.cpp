@@ -1226,6 +1226,35 @@ MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, 
     return static_cast<MacViewHandle>(le);
 }
 
+void mac_textfield_set_placeholder(MacViewHandle view, const char* placeholder) {
+    if (auto* le = qobject_cast<QLineEdit*>(static_cast<QWidget*>(view))) {
+        le->setPlaceholderText(placeholder ? QString::fromUtf8(placeholder) : QString());
+    }
+}
+
+void mac_popup_set_items(MacViewHandle view, const char** items, int count) {
+    if (auto* combo = qobject_cast<QComboBox*>(static_cast<QWidget*>(view))) {
+        combo->clear();
+        for (int i = 0; i < count; ++i) {
+            if (items && items[i]) combo->addItem(QString::fromUtf8(items[i]));
+        }
+    }
+}
+
+void mac_slider_set_value(MacViewHandle view, double min_val, double max_val, double value) {
+    if (auto* sl = qobject_cast<QSlider*>(static_cast<QWidget*>(view))) {
+        double span = (max_val > min_val) ? (max_val - min_val) : 1.0;
+        sl->setValue(int((value - min_val) / span * 1000.0));
+    }
+}
+
+void mac_progress_set_value(MacViewHandle view, double value) {
+    if (auto* pb = qobject_cast<QProgressBar*>(static_cast<QWidget*>(view))) {
+        pb->setRange(0, 100);
+        pb->setValue(value <= 1.0 ? int(value * 100.0) : int(value));
+    }
+}
+
 MacViewHandle mac_textview_create(const char* initial_text, const char* placeholder) {
     auto* te = new QTextEdit();
     if (initial_text) te->setPlainText(QString::fromUtf8(initial_text));

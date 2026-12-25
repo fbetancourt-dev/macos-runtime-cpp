@@ -125,6 +125,17 @@ struct ShimMenu {
     std::vector<ShimMenuItem> items;
 };
 
+static QString formatMacShortcut(const QString& ke) {
+    if (ke.isEmpty()) return QString();
+    if (ke.contains('+')) return ke;
+    if (ke.size() == 1) {
+        QChar ch = ke[0];
+        if (ch.isUpper()) return QString("Ctrl+Shift+%1").arg(ch);
+        return QString("Ctrl+%1").arg(ch.toUpper());
+    }
+    return ke;
+}
+
 static QJsonArray serializeMenuItems(ShimMenu* sm) {
     QJsonArray arr;
     if (!sm) return arr;
@@ -139,7 +150,8 @@ static QJsonArray serializeMenuItems(ShimMenu* sm) {
             obj["items"] = serializeMenuItems(it.submenu);
         } else {
             obj["title"] = it.title;
-            if (!it.keyEquiv.isEmpty()) obj["shortcut"] = it.keyEquiv;
+            QString sc = formatMacShortcut(it.keyEquiv);
+            if (!sc.isEmpty()) obj["shortcut"] = sc;
         }
         arr.append(obj);
     }
@@ -211,6 +223,8 @@ static bool publishGlobalMenuDBus(const QString& appName, ShimMenu* menu) {
     return reply.type() == QDBusMessage::ReplyMessage;
 }
 
+static ShimMenu* getActiveMainMenu();
+
 static QMenu* buildQMenu(ShimMenu* sm, QWidget* parent) {
     if (!sm) return nullptr;
     auto* m = new QMenu(sm->title, parent);
@@ -221,8 +235,9 @@ static QMenu* buildQMenu(ShimMenu* sm, QWidget* parent) {
             m->addMenu(buildQMenu(it.submenu, m));
         } else {
             QAction* act = m->addAction(it.title);
-            if (!it.keyEquiv.isEmpty()) {
-                act->setShortcut(QKeySequence(it.keyEquiv));
+            QString sc = formatMacShortcut(it.keyEquiv);
+            if (!sc.isEmpty()) {
+                act->setShortcut(QKeySequence(sc));
             }
             if (it.cb) {
                 MacCallback cb = it.cb;
@@ -447,8 +462,20 @@ protected:
     }
 
     void changeEvent(QEvent* e) override {
-        if (e->type() == QEvent::ActivationChange && traffic_) {
-            traffic_->setWindowActive(isActiveWindow());
+        if (e->type() == QEvent::ActivationChange) {
+            bool active = isActiveWindow();
+            if (traffic_) traffic_->setWindowActive(active);
+            if (active) {
+                if (ShimMenu* mm = getActiveMainMenu()) {
+                    publishGlobalMenuDBus(title_, mm);
+                }
+            } else {
+                QTimer::singleShot(40, this, []() {
+                    if (QApplication::activeWindow() == nullptr) {
+                        clearGlobalMenuDBus();
+                    }
+                });
+            }
         } else if (e->type() == QEvent::WindowStateChange) {
             bool max = isMaximized();
             if (outer_) outer_->setContentsMargins(max ? 0 : 8, max ? 0 : 8, max ? 0 : 8, max ? 0 : 8);
@@ -492,6 +519,9 @@ struct ShimApp {
 };
 
 static ShimApp* g_activeShimApp = nullptr;
+static ShimMenu* getActiveMainMenu() {
+    return g_activeShimApp ? g_activeShimApp->mainMenu : nullptr;
+}
 
 static QPixmap renderSFSymbol(const QString& sym, int w, int h, bool dark) {
     QPixmap pm(w, h);

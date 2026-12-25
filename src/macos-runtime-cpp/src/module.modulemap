@@ -1,0 +1,4 @@
+module MacOSShimC {
+    header "MacOSShim.h"
+    export *
+}

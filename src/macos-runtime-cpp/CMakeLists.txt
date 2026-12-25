@@ -5,7 +5,15 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus)
+
+add_library(MacOSShimQt SHARED
+    src/MacOSShim.cpp
+    src/MacChrome.hpp
+)
+
+target_include_directories(MacOSShimQt PUBLIC src)
+target_link_libraries(MacOSShimQt PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::DBus)
 
 add_executable(macos-runtime-cpp
     src/main.cpp
@@ -17,3 +25,5 @@ target_include_directories(macos-runtime-cpp PRIVATE src)
 target_link_libraries(macos-runtime-cpp PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network)
 
 install(TARGETS macos-runtime-cpp RUNTIME DESTINATION bin)
+install(TARGETS MacOSShimQt LIBRARY DESTINATION lib)
+install(FILES src/MacOSShim.h src/module.modulemap DESTINATION include/MacOSShimC)

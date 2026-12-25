@@ -160,6 +160,7 @@ public:
     explicit TrafficLightGroup(QWidget* targetWindow, QWidget* parent = nullptr)
         : QWidget(parent), targetWindow_(targetWindow) {
         setMouseTracking(true);
+        setAttribute(Qt::WA_Hover, true);
         auto* lay = new QHBoxLayout(this);
         lay->setContentsMargins(0, 0, 0, 0);
         lay->setSpacing(4);
@@ -169,6 +170,9 @@ public:
         lay->addWidget(btnClose_);
         lay->addWidget(btnMin_);
         lay->addWidget(btnMax_);
+        btnClose_->installEventFilter(this);
+        btnMin_->installEventFilter(this);
+        btnMax_->installEventFilter(this);
 
         connect(btnClose_, &QPushButton::clicked, targetWindow, &QWidget::close);
         connect(btnMin_, &QPushButton::clicked, targetWindow, &QWidget::showMinimized);
@@ -204,6 +208,25 @@ public:
     }
 
 protected:
+    bool eventFilter(QObject* obj, QEvent* e) override {
+        if (obj == btnClose_ || obj == btnMin_ || obj == btnMax_) {
+            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter) {
+                glyphAnim_->stop();
+                glyphAnim_->setStartValue(btnClose_->glyphOpacity());
+                glyphAnim_->setEndValue(1.0);
+                glyphAnim_->start();
+            } else if (e->type() == QEvent::Leave || e->type() == QEvent::HoverLeave) {
+                if (!rect().contains(mapFromGlobal(QCursor::pos()))) {
+                    glyphAnim_->stop();
+                    glyphAnim_->setStartValue(btnClose_->glyphOpacity());
+                    glyphAnim_->setEndValue(0.0);
+                    glyphAnim_->start();
+                }
+            }
+        }
+        return QWidget::eventFilter(obj, e);
+    }
+
     void enterEvent(QEnterEvent* e) override {
         glyphAnim_->stop();
         glyphAnim_->setStartValue(btnClose_->glyphOpacity());

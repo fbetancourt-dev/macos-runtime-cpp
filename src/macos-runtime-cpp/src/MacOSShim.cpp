@@ -46,19 +46,23 @@
 
 namespace {
 
-static QString buildAppKitStyleSheet(bool dark) {
+static QString buildAppKitStyleSheet(bool dark, bool active = true) {
     if (dark) {
+        QString selBg = active ? "#0a84ff" : "#3a3a3c";
+        QString selFg = active ? "#ffffff" : "#d1d1d6";
+        QString tbarBg = active ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.015)";
+        QString shellBdr = active ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.09)";
         return QString(
-            "QFrame#macRuntimeShell { background: #1c1c1e; border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; }"
-            "QFrame#macTitlebar { background: rgba(255,255,255,0.035); border-top-left-radius: 12px; border-top-right-radius: 12px; }"
+            "QFrame#macRuntimeShell { background: #1c1c1e; border: 1px solid %1; border-radius: 12px; }"
+            "QFrame#macTitlebar { background: %2; border-top-left-radius: 12px; border-top-right-radius: 12px; }"
             "QFrame#macGlassSidebar { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; }"
             "QFrame#macContentCard { background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; }"
             "QListWidget { background: transparent; border: none; color: #dce2ee; font-size: 13px; outline: none; }"
             "QListWidget::item { padding: 7px 10px; border-radius: 8px; }"
-            "QListWidget::item:selected { background: #0a84ff; color: white; font-weight: 600; }"
+            "QListWidget::item:selected { background: %3; color: %4; font-weight: 600; }"
             "QPushButton { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-radius: 7px; padding: 5px 15px; color: #f5f7fa; font-size: 12px; font-weight: 500; }"
             "QPushButton:hover { background: rgba(255,255,255,0.18); border-color: #0a84ff; }"
-            "QPushButton#primaryBtn { background-color: #0a84ff; border: 1px solid #0a84ff; color: white; font-weight: 600; }"
+            "QPushButton#primaryBtn { background-color: %3; border: 1px solid %3; color: %4; font-weight: 600; }"
             "QPushButton#primaryBtn:hover { background-color: #409cff; }"
             "QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
             "QComboBox#macPopupButton { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 3px 26px 3px 9px; color: #f5f5f7; font-size: 12px; }"
@@ -76,20 +80,25 @@ static QString buildAppKitStyleSheet(bool dark) {
             "QSlider::handle:horizontal { background: #ffffff; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
             "QHeaderView::section { background: rgba(255,255,255,0.04); color: #9ea8ba; border: none; border-right: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
             "QTableWidget { background: transparent; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: #e5e9f0; font-size: 12px; alternate-background-color: rgba(255,255,255,0.03); }"
+            "QTableWidget::item:selected { background: %3; color: %4; }"
             "QLabel { color: #f0f3f8; background: transparent; }"
-        );
+        ).arg(shellBdr, tbarBg, selBg, selFg);
     }
+    QString selBg = active ? "#007aff" : "#dcdce0";
+    QString selFg = active ? "#ffffff" : "#3a3a3c";
+    QString tbarBg = active ? "rgba(0,0,0,0.035)" : "rgba(0,0,0,0.012)";
+    QString shellBdr = active ? "rgba(0,0,0,0.16)" : "rgba(0,0,0,0.09)";
     return QString(
-        "QFrame#macRuntimeShell { background: #f2f2f7; border: 1px solid rgba(0,0,0,0.14); border-radius: 12px; }"
-        "QFrame#macTitlebar { background: rgba(0,0,0,0.03); border-top-left-radius: 12px; border-top-right-radius: 12px; }"
+        "QFrame#macRuntimeShell { background: #f2f2f7; border: 1px solid %1; border-radius: 12px; }"
+        "QFrame#macTitlebar { background: %2; border-top-left-radius: 12px; border-top-right-radius: 12px; }"
         "QFrame#macGlassSidebar { background: rgba(255,255,255,0.72); border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; }"
         "QFrame#macContentCard { background: #ffffff; border: 1px solid rgba(0,0,0,0.08); border-radius: 12px; }"
         "QListWidget { background: transparent; border: none; color: #1d1d1f; font-size: 13px; outline: none; }"
         "QListWidget::item { padding: 7px 10px; border-radius: 8px; }"
-        "QListWidget::item:selected { background: #007aff; color: white; font-weight: 600; }"
+        "QListWidget::item:selected { background: %3; color: %4; font-weight: 600; }"
         "QPushButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.14); border-radius: 7px; padding: 5px 15px; color: #1d1d1f; font-size: 12px; font-weight: 500; }"
         "QPushButton:hover { background: #f0f0f5; border-color: #007aff; }"
-        "QPushButton#primaryBtn { background-color: #007aff; border: 1px solid #007aff; color: white; font-weight: 600; }"
+        "QPushButton#primaryBtn { background-color: %3; border: 1px solid %3; color: %4; font-weight: 600; }"
         "QPushButton#primaryBtn:hover { background-color: #1a88ff; }"
         "QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
         "QComboBox#macPopupButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 6px; padding: 3px 26px 3px 9px; color: #1d1d1f; font-size: 12px; }"
@@ -107,8 +116,9 @@ static QString buildAppKitStyleSheet(bool dark) {
         "QSlider::handle:horizontal { background: #ffffff; border: 1px solid rgba(0,0,0,0.22); width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
         "QHeaderView::section { background: #f7f7f9; color: #6e6e73; border: none; border-right: 1px solid rgba(0,0,0,0.07); border-bottom: 1px solid rgba(0,0,0,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
         "QTableWidget { background: #ffffff; border: 1px solid rgba(0,0,0,0.10); border-radius: 8px; color: #1d1d1f; font-size: 12px; alternate-background-color: #fafafa; }"
+        "QTableWidget::item:selected { background: %3; color: %4; }"
         "QLabel { color: #1d1d1f; background: transparent; }"
-    );
+    ).arg(shellBdr, tbarBg, selBg, selFg);
 }
 
 struct ShimMenuItem {
@@ -461,10 +471,36 @@ protected:
         return QWidget::eventFilter(obj, e);
     }
 
+    void applyFocusAndMaximizeStyle() {
+        bool active = isActiveWindow();
+        bool max = isMaximized();
+        if (outer_) outer_->setContentsMargins(max ? 0 : 8, max ? 0 : 8, max ? 0 : 8, max ? 0 : 8);
+        if (shadow_) {
+            shadow_->setEnabled(!max);
+            shadow_->setBlurRadius(active ? 22 : 12);
+            shadow_->setColor(QColor(0, 0, 0, active ? 68 : 28));
+        }
+        if (titleLbl_) {
+            QString tCol = dark_
+                ? (active ? "#e5e9f0" : "#6e6e73")
+                : (active ? "#1d1d1f" : "#8e8e93");
+            titleLbl_->setStyleSheet(QString("font-weight: 600; font-size: 12px; color: %1; background: transparent;").arg(tCol));
+        }
+        if (shell_) {
+            QString ss = buildAppKitStyleSheet(dark_, active);
+            if (max) {
+                ss.replace("border-radius: 12px;", "border-radius: 0px;");
+                ss.replace("border-top-left-radius: 12px; border-top-right-radius: 12px;", "border-top-left-radius: 0px; border-top-right-radius: 0px;");
+            }
+            shell_->setStyleSheet(ss);
+        }
+    }
+
     void changeEvent(QEvent* e) override {
         if (e->type() == QEvent::ActivationChange) {
             bool active = isActiveWindow();
             if (traffic_) traffic_->setWindowActive(active);
+            applyFocusAndMaximizeStyle();
             if (active) {
                 if (ShimMenu* mm = getActiveMainMenu()) {
                     publishGlobalMenuDBus(title_, mm);
@@ -477,17 +513,7 @@ protected:
                 });
             }
         } else if (e->type() == QEvent::WindowStateChange) {
-            bool max = isMaximized();
-            if (outer_) outer_->setContentsMargins(max ? 0 : 8, max ? 0 : 8, max ? 0 : 8, max ? 0 : 8);
-            if (shadow_) shadow_->setEnabled(!max);
-            if (shell_) {
-                QString ss = buildAppKitStyleSheet(dark_);
-                if (max) {
-                    ss.replace("border-radius: 12px;", "border-radius: 0px;");
-                    ss.replace("border-top-left-radius: 12px; border-top-right-radius: 12px;", "border-top-left-radius: 0px; border-top-right-radius: 0px;");
-                }
-                shell_->setStyleSheet(ss);
-            }
+            applyFocusAndMaximizeStyle();
         }
         QWidget::changeEvent(e);
     }

@@ -76,22 +76,23 @@ public:
     void setActiveMix(double m) { activeMix_ = m; update(); }
     double activeMix() const { return activeMix_; }
 
-protected:
-    void enterEvent(QEnterEvent* e) override {
-        selfHovered_ = true;
+    void setHoveredState(bool hovered) {
+        if (selfHovered_ == hovered) return;
+        selfHovered_ = hovered;
         hoverAnim_->stop();
         hoverAnim_->setStartValue(hoverT_);
-        hoverAnim_->setEndValue(1.0);
+        hoverAnim_->setEndValue(hovered ? 1.0 : 0.0);
         hoverAnim_->start();
+    }
+
+protected:
+    void enterEvent(QEnterEvent* e) override {
+        setHoveredState(true);
         QPushButton::enterEvent(e);
     }
 
     void leaveEvent(QEvent* e) override {
-        selfHovered_ = false;
-        hoverAnim_->stop();
-        hoverAnim_->setStartValue(hoverT_);
-        hoverAnim_->setEndValue(0.0);
-        hoverAnim_->start();
+        setHoveredState(false);
         QPushButton::leaveEvent(e);
     }
 
@@ -212,7 +213,15 @@ public:
     }
 
 protected:
+    void syncButtonHover() {
+        QPoint gp = QCursor::pos();
+        btnClose_->setHoveredState(btnClose_->rect().contains(btnClose_->mapFromGlobal(gp)));
+        btnMin_->setHoveredState(btnMin_->rect().contains(btnMin_->mapFromGlobal(gp)));
+        btnMax_->setHoveredState(btnMax_->rect().contains(btnMax_->mapFromGlobal(gp)));
+    }
+
     void setGroupHovered(bool inside) {
+        syncButtonHover();
         if (inside == groupHovered_) return;
         groupHovered_ = inside;
         glyphAnim_->stop();

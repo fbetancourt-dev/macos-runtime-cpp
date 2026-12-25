@@ -68,7 +68,7 @@ public:
         setWindowFlags(Qt::FramelessWindowHint | Qt::Window);
         setAttribute(Qt::WA_TranslucentBackground, true);
         setMinimumSize(360, 240);
-        resize(winW, winH + 24);
+        resize(winW, winH);
 
         QJsonObject svObj = rootNode["state_vars"].toObject();
         for (auto it = svObj.begin(); it != svObj.end(); ++it) {

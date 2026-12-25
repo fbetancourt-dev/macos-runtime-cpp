@@ -411,22 +411,33 @@ protected:
         if (e->type() == QEvent::MouseButtonPress) {
             auto* me = static_cast<QMouseEvent*>(e);
             if (me->button() == Qt::LeftButton) {
-                if (windowHandle() && windowHandle()->startSystemMove()) return true;
-                dragPos_ = me->globalPosition().toPoint() - frameGeometry().topLeft();
-                dragging_ = true;
+                tbarPressed_ = true;
+                pressGlobalPos_ = me->globalPosition().toPoint();
+                dragPos_ = pressGlobalPos_ - frameGeometry().topLeft();
                 return true;
             }
-        } else if (e->type() == QEvent::MouseMove && dragging_) {
+        } else if (e->type() == QEvent::MouseMove) {
             auto* me = static_cast<QMouseEvent*>(e);
-            if (me->buttons() & Qt::LeftButton) {
+            if (tbarPressed_ && (me->buttons() & Qt::LeftButton)) {
+                if ((me->globalPosition().toPoint() - pressGlobalPos_).manhattanLength() >= 4) {
+                    tbarPressed_ = false;
+                    if (windowHandle() && windowHandle()->startSystemMove()) return true;
+                    dragging_ = true;
+                }
+                return true;
+            }
+            if (dragging_ && (me->buttons() & Qt::LeftButton)) {
                 move(me->globalPosition().toPoint() - dragPos_);
                 return true;
             }
         } else if (e->type() == QEvent::MouseButtonRelease) {
+            tbarPressed_ = false;
             dragging_ = false;
         } else if (e->type() == QEvent::MouseButtonDblClick) {
             auto* me = static_cast<QMouseEvent*>(e);
             if (me->button() == Qt::LeftButton) {
+                tbarPressed_ = false;
+                dragging_ = false;
                 if (isMaximized()) showNormal();
                 else showMaximized();
                 return true;
@@ -458,7 +469,9 @@ private:
     QString title_;
     bool dark_ = false;
     bool dragging_ = false;
+    bool tbarPressed_ = false;
     QPoint dragPos_;
+    QPoint pressGlobalPos_;
     QVBoxLayout* outer_ = nullptr;
     QGraphicsDropShadowEffect* shadow_ = nullptr;
     QFrame* shell_ = nullptr;

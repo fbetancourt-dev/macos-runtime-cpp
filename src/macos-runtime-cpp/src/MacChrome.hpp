@@ -173,6 +173,10 @@ public:
         btnClose_->installEventFilter(this);
         btnMin_->installEventFilter(this);
         btnMax_->installEventFilter(this);
+        if (parent) {
+            parent->setAttribute(Qt::WA_Hover, true);
+            parent->installEventFilter(this);
+        }
 
         connect(btnClose_, &QPushButton::clicked, targetWindow, &QWidget::close);
         connect(btnMin_, &QPushButton::clicked, targetWindow, &QWidget::showMinimized);
@@ -208,37 +212,38 @@ public:
     }
 
 protected:
+    void setGroupHovered(bool inside) {
+        if (inside == groupHovered_) return;
+        groupHovered_ = inside;
+        glyphAnim_->stop();
+        glyphAnim_->setStartValue(btnClose_->glyphOpacity());
+        glyphAnim_->setEndValue(inside ? 1.0 : 0.0);
+        glyphAnim_->start();
+    }
+
     bool eventFilter(QObject* obj, QEvent* e) override {
+        if (obj == parentWidget()) {
+            if (e->type() == QEvent::HoverMove || e->type() == QEvent::MouseMove || e->type() == QEvent::HoverLeave || e->type() == QEvent::Leave) {
+                setGroupHovered(rect().contains(mapFromGlobal(QCursor::pos())));
+            }
+            return QWidget::eventFilter(obj, e);
+        }
         if (obj == btnClose_ || obj == btnMin_ || obj == btnMax_) {
-            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter) {
-                glyphAnim_->stop();
-                glyphAnim_->setStartValue(btnClose_->glyphOpacity());
-                glyphAnim_->setEndValue(1.0);
-                glyphAnim_->start();
+            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverMove) {
+                setGroupHovered(true);
             } else if (e->type() == QEvent::Leave || e->type() == QEvent::HoverLeave) {
-                if (!rect().contains(mapFromGlobal(QCursor::pos()))) {
-                    glyphAnim_->stop();
-                    glyphAnim_->setStartValue(btnClose_->glyphOpacity());
-                    glyphAnim_->setEndValue(0.0);
-                    glyphAnim_->start();
-                }
+                setGroupHovered(rect().contains(mapFromGlobal(QCursor::pos())));
             }
         }
         return QWidget::eventFilter(obj, e);
     }
 
     void enterEvent(QEnterEvent* e) override {
-        glyphAnim_->stop();
-        glyphAnim_->setStartValue(btnClose_->glyphOpacity());
-        glyphAnim_->setEndValue(1.0);
-        glyphAnim_->start();
+        setGroupHovered(true);
         QWidget::enterEvent(e);
     }
     void leaveEvent(QEvent* e) override {
-        glyphAnim_->stop();
-        glyphAnim_->setStartValue(btnClose_->glyphOpacity());
-        glyphAnim_->setEndValue(0.0);
-        glyphAnim_->start();
+        setGroupHovered(rect().contains(mapFromGlobal(QCursor::pos())));
         QWidget::leaveEvent(e);
     }
 
@@ -246,6 +251,7 @@ private:
     QWidget* targetWindow_;
     TrafficLightButton *btnClose_, *btnMin_, *btnMax_;
     QVariantAnimation* glyphAnim_;
+    bool groupHovered_ = false;
 };
 
 class MacSwitch : public QAbstractButton {

@@ -7,6 +7,7 @@
 #include <QComboBox>
 #include <QDateTimeEdit>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDir>
@@ -170,10 +171,10 @@ static QJsonArray serializeMenuItems(ShimMenu* sm) {
 
 static void clearGlobalMenuDBus() {
     QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) return;
+    if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered("org.macos.GlobalMenu")) return;
     QDBusInterface iface("org.macos.GlobalMenu", "/org/macos/GlobalMenu", "org.macos.GlobalMenu", bus);
     if (iface.isValid()) {
-        iface.call("ClearMenu");
+        iface.call(QDBus::NoBlock, "ClearMenu");
     }
 }
 
@@ -218,7 +219,7 @@ static GlobalMenuListener* g_menuListener = nullptr;
 static bool publishGlobalMenuDBus(const QString& appName, ShimMenu* menu) {
     if (!menu) return false;
     QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) return false;
+    if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered("org.macos.GlobalMenu")) return false;
     QDBusInterface iface("org.macos.GlobalMenu", "/org/macos/GlobalMenu", "org.macos.GlobalMenu", bus);
     if (!iface.isValid()) return false;
     if (!g_menuListener) {
@@ -229,8 +230,8 @@ static bool publishGlobalMenuDBus(const QString& appName, ShimMenu* menu) {
     QJsonObject payload;
     payload["app"] = appName;
     payload["menus"] = serializeMenuItems(menu);
-    QDBusMessage reply = iface.call("SetMenu", QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact)));
-    return reply.type() == QDBusMessage::ReplyMessage;
+    iface.call(QDBus::NoBlock, "SetMenu", QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact)));
+    return true;
 }
 
 static ShimMenu* getActiveMainMenu();
@@ -270,13 +271,13 @@ public:
         resize(w, h);
 
         outer_ = new QVBoxLayout(this);
-        outer_->setContentsMargins(8, 8, 8, 8);
+        outer_->setContentsMargins(10, 10, 10, 10);
 
         shell_ = new QFrame(this);
         shell_->setObjectName("macRuntimeShell");
         shadow_ = new QGraphicsDropShadowEffect(shell_);
-        shadow_->setBlurRadius(18);
-        shadow_->setOffset(0, 3);
+        shadow_->setBlurRadius(16);
+        shadow_->setOffset(0, 2);
         shadow_->setColor(QColor(0, 0, 0, 55));
         shell_->setGraphicsEffect(shadow_);
 
@@ -327,9 +328,10 @@ public:
 
     void setShimContent(QWidget* root) {
         if (!root) return;
+        if (contentLayout_->count() == 1 && contentLayout_->itemAt(0)->widget() == root) return;
         while (contentLayout_->count() > 0) {
             QLayoutItem* it = contentLayout_->takeAt(0);
-            if (it->widget()) it->widget()->deleteLater();
+            if (it->widget() && it->widget() != root) it->widget()->deleteLater();
             delete it;
         }
         contentLayout_->addWidget(root, 1);
@@ -436,6 +438,7 @@ protected:
         if (e->type() == QEvent::MouseButtonPress) {
             auto* me = static_cast<QMouseEvent*>(e);
             if (me->button() == Qt::LeftButton) {
+                if (me->position().y() <= 6) return false;
                 tbarPressed_ = true;
                 pressGlobalPos_ = me->globalPosition().toPoint();
                 dragPos_ = pressGlobalPos_ - frameGeometry().topLeft();
@@ -447,6 +450,14 @@ protected:
                 if ((me->globalPosition().toPoint() - pressGlobalPos_).manhattanLength() >= 4) {
                     tbarPressed_ = false;
                     movingBySystem_ = true;
+                    QTimer::singleShot(450, this, [this]() {
+                        if (movingBySystem_ && (!moveEndTimer_ || !moveEndTimer_->isActive())) {
+                            movingBySystem_ = false;
+                            bool active = isActiveWindow();
+                            if (traffic_) traffic_->setWindowActive(active);
+                            applyFocusAndMaximizeStyle();
+                        }
+                    });
                     if (windowHandle() && windowHandle()->startSystemMove()) return true;
                     movingBySystem_ = false;
                     dragging_ = true;
@@ -476,11 +487,11 @@ protected:
     void applyFocusAndMaximizeStyle() {
         bool active = isActiveWindow();
         bool max = isMaximized();
-        if (outer_) outer_->setContentsMargins(max ? 0 : 8, max ? 0 : 8, max ? 0 : 8, max ? 0 : 8);
+        if (outer_) outer_->setContentsMargins(max ? 0 : 10, max ? 0 : 10, max ? 0 : 10, max ? 0 : 10);
         if (shadow_) {
             shadow_->setEnabled(!max);
-            shadow_->setBlurRadius(active ? 22 : 12);
-            shadow_->setColor(QColor(0, 0, 0, active ? 68 : 28));
+            shadow_->setBlurRadius(active ? 16 : 10);
+            shadow_->setColor(QColor(0, 0, 0, active ? 62 : 26));
         }
         if (titleLbl_) {
             QString tCol = dark_
@@ -565,7 +576,8 @@ private:
 struct ShimApp {
     std::unique_ptr<QApplication> qapp;
     int argcStorage = 0;
-    char* argvStorage[2] = {nullptr, nullptr};
+    std::vector<std::string> argvStrings;
+    std::vector<char*> argvPtrs;
     ShimMenu* mainMenu = nullptr;
     std::vector<ShimWindow*> windows;
 };
@@ -617,15 +629,18 @@ extern "C" {
 MacAppHandle mac_app_init(int argc, char** argv) {
     auto* sa = new ShimApp();
     if (argc <= 0 || !argv) {
-        static char prog[] = "macos-swift-app";
-        sa->argcStorage = 1;
-        sa->argvStorage[0] = prog;
-        sa->qapp = std::make_unique<QApplication>(sa->argcStorage, sa->argvStorage);
+        sa->argvStrings.push_back("macos-swift-app");
     } else {
-        sa->argcStorage = argc;
-        sa->qapp = std::make_unique<QApplication>(sa->argcStorage, argv);
+        for (int i = 0; i < argc; ++i) {
+            sa->argvStrings.push_back(argv[i] ? argv[i] : "");
+        }
     }
-    sa->argcStorage = argc ? argc : 1;
+    for (auto& s : sa->argvStrings) {
+        sa->argvPtrs.push_back(s.data());
+    }
+    sa->argvPtrs.push_back(nullptr);
+    sa->argcStorage = int(sa->argvStrings.size());
+    sa->qapp = std::make_unique<QApplication>(sa->argcStorage, sa->argvPtrs.data());
     g_activeShimApp = sa;
     QObject::connect(sa->qapp.get(), &QCoreApplication::aboutToQuit, []() {
         clearGlobalMenuDBus();

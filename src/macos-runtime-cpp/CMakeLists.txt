@@ -13,6 +13,7 @@ add_library(MacOSShimQt SHARED
 )
 
 target_include_directories(MacOSShimQt PUBLIC src)
+target_compile_options(MacOSShimQt PRIVATE -g -O1)
 target_link_libraries(MacOSShimQt PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::DBus)
 
 add_executable(macos-runtime-cpp

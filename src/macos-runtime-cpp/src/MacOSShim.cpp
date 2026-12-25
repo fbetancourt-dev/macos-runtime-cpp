@@ -6,6 +6,7 @@
 #include <QColorDialog>
 #include <QComboBox>
 #include <QDateTimeEdit>
+#include <QDialog>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
@@ -896,6 +897,57 @@ int mac_window_save_png(MacWindowHandle win, const char* png_path) {
     QString outPath = QString::fromUtf8(png_path);
     QDir().mkpath(QFileInfo(outPath).absolutePath());
     return guard->grab().save(outPath) ? 1 : 0;
+}
+
+static QHash<ShimWindow*, QPointer<QDialog>> g_activeSheets;
+
+void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int width, int height, MacCallback on_dismiss, void* user_data) {
+    auto* pw = static_cast<ShimWindow*>(parent);
+    auto* cw = static_cast<QWidget*>(content);
+    if (!pw || !cw) return;
+
+    if (auto existing = g_activeSheets.value(pw); !existing.isNull() && existing->isVisible()) {
+        if (auto* lay = qobject_cast<QVBoxLayout*>(existing->layout())) {
+            while (lay->count() > 0) {
+                QLayoutItem* it = lay->takeAt(0);
+                if (it->widget() && it->widget() != cw) it->widget()->deleteLater();
+                delete it;
+            }
+            lay->addWidget(cw);
+        }
+        return;
+    }
+
+    auto* dlg = new QDialog(pw, Qt::Sheet | Qt::FramelessWindowHint);
+    dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+    dlg->setModal(true);
+    if (width > 0 && height > 0) {
+        dlg->resize(width, height);
+    } else {
+        dlg->resize(380, 260);
+    }
+    dlg->setStyleSheet(
+        "QDialog { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 12px; }"
+    );
+    auto* lay = new QVBoxLayout(dlg);
+    lay->setContentsMargins(14, 14, 14, 14);
+    lay->addWidget(cw);
+
+    QObject::connect(dlg, &QDialog::finished, pw, [pw, on_dismiss, user_data](int) {
+        g_activeSheets.remove(pw);
+        if (on_dismiss) on_dismiss(user_data);
+    });
+
+    g_activeSheets.insert(pw, dlg);
+    dlg->open();
+}
+
+void mac_window_dismiss_sheet(MacWindowHandle parent) {
+    auto* pw = static_cast<ShimWindow*>(parent);
+    if (!pw) return;
+    if (auto dlg = g_activeSheets.take(pw); !dlg.isNull()) {
+        dlg->close();
+    }
 }
 
 MacViewHandle mac_view_create(void) {

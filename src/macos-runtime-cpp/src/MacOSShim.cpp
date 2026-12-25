@@ -39,6 +39,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QWindow>
 #include <algorithm>
 #include <memory>
 #include <vector>
@@ -234,6 +235,8 @@ public:
 
         outer->addWidget(shell_);
         shell_->setStyleSheet(buildAppKitStyleSheet(dark_));
+        setMouseTracking(true);
+        shell_->setMouseTracking(true);
     }
 
     void setShimTitle(const QString& t) {
@@ -285,9 +288,82 @@ public:
         shellLayout_->insertWidget(1, menuBar_);
     }
 
+protected:
+    Qt::Edges edgesAt(const QPointF& p) const {
+        const int m = 12;
+        Qt::Edges e;
+        if (p.x() <= m) e |= Qt::LeftEdge;
+        else if (p.x() >= width() - m) e |= Qt::RightEdge;
+        if (p.y() <= m) e |= Qt::TopEdge;
+        else if (p.y() >= height() - m) e |= Qt::BottomEdge;
+        return e;
+    }
+
+    void updateResizeCursor(Qt::Edges e) {
+        if ((e == (Qt::LeftEdge | Qt::TopEdge)) || (e == (Qt::RightEdge | Qt::BottomEdge))) {
+            setCursor(Qt::SizeFDiagCursor);
+        } else if ((e == (Qt::RightEdge | Qt::TopEdge)) || (e == (Qt::LeftEdge | Qt::BottomEdge))) {
+            setCursor(Qt::SizeBDiagCursor);
+        } else if (e & (Qt::LeftEdge | Qt::RightEdge)) {
+            setCursor(Qt::SizeHorCursor);
+        } else if (e & (Qt::TopEdge | Qt::BottomEdge)) {
+            setCursor(Qt::SizeVerCursor);
+        } else {
+            unsetCursor();
+        }
+    }
+
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton) {
+            Qt::Edges edges = edgesAt(e->position());
+            if (edges != Qt::Edges()) {
+                if (windowHandle() && windowHandle()->startSystemResize(edges)) return;
+            }
+            if (e->position().y() <= 48) {
+                if (windowHandle() && windowHandle()->startSystemMove()) return;
+                dragPos_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
+                dragging_ = true;
+                return;
+            }
+        }
+        QWidget::mousePressEvent(e);
+    }
+
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (dragging_ && (e->buttons() & Qt::LeftButton)) {
+            move(e->globalPosition().toPoint() - dragPos_);
+            return;
+        }
+        updateResizeCursor(edgesAt(e->position()));
+        QWidget::mouseMoveEvent(e);
+    }
+
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        dragging_ = false;
+        QWidget::mouseReleaseEvent(e);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton && e->position().y() <= 48) {
+            if (isMaximized()) showNormal();
+            else showMaximized();
+            return;
+        }
+        QWidget::mouseDoubleClickEvent(e);
+    }
+
+    void changeEvent(QEvent* e) override {
+        if (e->type() == QEvent::ActivationChange && traffic_) {
+            traffic_->setWindowActive(isActiveWindow());
+        }
+        QWidget::changeEvent(e);
+    }
+
 private:
     QString title_;
     bool dark_ = false;
+    bool dragging_ = false;
+    QPoint dragPos_;
     QFrame* shell_ = nullptr;
     QVBoxLayout* shellLayout_ = nullptr;
     TrafficLightGroup* traffic_ = nullptr;
@@ -304,6 +380,8 @@ struct ShimApp {
     ShimMenu* mainMenu = nullptr;
     std::vector<ShimWindow*> windows;
 };
+
+static ShimApp* g_activeShimApp = nullptr;
 
 static QPixmap renderSFSymbol(const QString& sym, int w, int h, bool dark) {
     QPixmap pm(w, h);
@@ -355,6 +433,8 @@ MacAppHandle mac_app_init(int argc, char** argv) {
         sa->argcStorage = argc;
         sa->qapp = std::make_unique<QApplication>(sa->argcStorage, argv);
     }
+    sa->argcStorage = argc ? argc : 1;
+    g_activeShimApp = sa;
     return static_cast<MacAppHandle>(sa);
 }
 
@@ -429,6 +509,12 @@ MacWindowHandle mac_window_create(const char* title, int width, int height, int 
                              width > 0 ? width : 800,
                              height > 0 ? height : 520,
                              dark != 0);
+    if (g_activeShimApp) {
+        g_activeShimApp->windows.push_back(w);
+        if (g_activeShimApp->mainMenu && !publishGlobalMenuDBus("macOS App", g_activeShimApp->mainMenu)) {
+            w->setShimMenu(g_activeShimApp->mainMenu);
+        }
+    }
     return static_cast<MacWindowHandle>(w);
 }
 

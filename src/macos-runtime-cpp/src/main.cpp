@@ -655,6 +655,10 @@ private:
             fl->setContentsMargins(8, 10, 8, 10);
             for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
+                if (auto* lbl = qobject_cast<QLabel*>(kw)) {
+                    lbl->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                    lbl->setContentsMargins(10, 2, 0, 2);
+                }
                 if (auto* pb = qobject_cast<QPushButton*>(kw)) {
                     pb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
                 }

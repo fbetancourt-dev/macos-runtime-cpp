@@ -675,15 +675,12 @@ private:
             if (lw->count() == 0) lw->addItems({"Overview", "Inspector", "Assets"});
             lw->setCurrentRow(0);
             new OverlayScrollWatcher(lw);
-            if (!txt.isEmpty()) {
+            if (!txt.isEmpty() && txt.compare("SwiftUI List", Qt::CaseInsensitive) != 0) {
                 auto* wrap = new QWidget();
                 auto* wl = new QVBoxLayout(wrap);
                 wl->setContentsMargins(0, 0, 0, 0);
                 wl->setSpacing(6);
-                const QString hdrTxt = (txt.compare("SwiftUI List", Qt::CaseInsensitive) == 0)
-                    ? QStringLiteral("WORKSPACE")
-                    : txt.toUpper();
-                auto* hdr = new QLabel(hdrTxt);
+                auto* hdr = new QLabel(txt.toUpper());
                 hdr->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
                 hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding: 6px 10px 2px 10px;")
                                        .arg(dark_ ? "#8e8e93" : "#6e6e73"));

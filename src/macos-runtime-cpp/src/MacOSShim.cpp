@@ -33,6 +33,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QSplitter>
 #include <QTabWidget>
@@ -1082,11 +1083,17 @@ MacViewHandle mac_popup_create(const char** items, int count, int selected, MacI
 MacViewHandle mac_slider_create(double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data) {
     auto* sl = new QSlider(Qt::Horizontal);
     sl->setRange(0, 1000);
+    sl->setProperty("macMin", min_val);
+    sl->setProperty("macMax", max_val);
     double span = (max_val > min_val) ? (max_val - min_val) : 1.0;
-    sl->setValue(int((value - min_val) / span * 1000.0));
+    double norm = std::isnan(value) ? 0.0 : std::clamp((value - min_val) / span, 0.0, 1.0);
+    sl->setValue(int(std::round(norm * 1000.0)));
     if (cb) {
-        QObject::connect(sl, &QSlider::valueChanged, sl, [cb, user_data, min_val, span](int v) {
-            cb(min_val + (v / 1000.0) * span, user_data);
+        QObject::connect(sl, &QSlider::valueChanged, sl, [sl, cb, user_data](int v) {
+            double mn = sl->property("macMin").toDouble();
+            double mx = sl->property("macMax").toDouble();
+            double sp = (mx > mn) ? (mx - mn) : 1.0;
+            cb(mn + (v / 1000.0) * sp, user_data);
         });
     }
     return static_cast<MacViewHandle>(sl);
@@ -1192,6 +1199,15 @@ MacViewHandle mac_table_create(const char** cols, int col_count) {
     return static_cast<MacViewHandle>(tw);
 }
 
+void mac_table_add_column(MacViewHandle tbl, const char* title) {
+    auto* tw = qobject_cast<QTableWidget*>(static_cast<QWidget*>(tbl));
+    if (!tw) return;
+    int col = tw->columnCount();
+    tw->insertColumn(col);
+    tw->setHorizontalHeaderItem(col, new QTableWidgetItem(title ? QString::fromUtf8(title) : QString()));
+    tw->horizontalHeader()->setSectionResizeMode(tw->columnCount() <= 4 ? QHeaderView::Stretch : QHeaderView::Interactive);
+}
+
 void mac_table_add_row(MacViewHandle tbl, const char** cells, int cell_count) {
     auto* tw = qobject_cast<QTableWidget*>(static_cast<QWidget*>(tbl));
     if (!tw) return;
@@ -1232,19 +1248,34 @@ void mac_textfield_set_placeholder(MacViewHandle view, const char* placeholder) 
     }
 }
 
+void mac_textfield_set_text(MacViewHandle view, const char* text) {
+    if (auto* le = qobject_cast<QLineEdit*>(static_cast<QWidget*>(view))) {
+        QSignalBlocker blocker(le);
+        le->setText(text ? QString::fromUtf8(text) : QString());
+    }
+}
+
 void mac_popup_set_items(MacViewHandle view, const char** items, int count) {
     if (auto* combo = qobject_cast<QComboBox*>(static_cast<QWidget*>(view))) {
+        QSignalBlocker blocker(combo);
+        int prev = combo->currentIndex();
         combo->clear();
         for (int i = 0; i < count; ++i) {
             if (items && items[i]) combo->addItem(QString::fromUtf8(items[i]));
         }
+        if (prev >= 0 && prev < combo->count()) combo->setCurrentIndex(prev);
+        else if (combo->count() > 0) combo->setCurrentIndex(0);
     }
 }
 
 void mac_slider_set_value(MacViewHandle view, double min_val, double max_val, double value) {
     if (auto* sl = qobject_cast<QSlider*>(static_cast<QWidget*>(view))) {
+        QSignalBlocker blocker(sl);
+        sl->setProperty("macMin", min_val);
+        sl->setProperty("macMax", max_val);
         double span = (max_val > min_val) ? (max_val - min_val) : 1.0;
-        sl->setValue(int((value - min_val) / span * 1000.0));
+        double norm = std::isnan(value) ? 0.0 : std::clamp((value - min_val) / span, 0.0, 1.0);
+        sl->setValue(int(std::round(norm * 1000.0)));
     }
 }
 

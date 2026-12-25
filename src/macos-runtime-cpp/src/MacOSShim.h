@@ -83,11 +83,13 @@ MacViewHandle mac_outline_create(const char** items, int count, MacIndexCallback
 MacViewHandle mac_outline_add_item(MacViewHandle outline, const char* text);
 
 MacViewHandle mac_table_create(const char** cols, int col_count);
+void mac_table_add_column(MacViewHandle tbl, const char* title);
 void mac_table_add_row(MacViewHandle tbl, const char** cells, int cell_count);
 
 MacViewHandle mac_image_sf_create(const char* symbol_name, int width, int height, int dark);
 MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, void* user_data);
 void mac_textfield_set_placeholder(MacViewHandle view, const char* placeholder);
+void mac_textfield_set_text(MacViewHandle view, const char* text);
 void mac_popup_set_items(MacViewHandle view, const char** items, int count);
 void mac_slider_set_value(MacViewHandle view, double min_val, double max_val, double value);
 void mac_progress_set_value(MacViewHandle view, double value);

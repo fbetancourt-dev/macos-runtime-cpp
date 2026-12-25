@@ -548,7 +548,7 @@ protected:
     void changeEvent(QEvent* e) override {
         if (e->type() == QEvent::ActivationChange) {
             bool active = isActiveWindow();
-            if (!active && (movingBySystem_ || QCursor::pos().y() <= 42)) {
+            if (!active && movingBySystem_) {
                 QWidget::changeEvent(e);
                 return;
             }

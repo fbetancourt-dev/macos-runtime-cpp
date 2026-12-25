@@ -672,7 +672,8 @@ int mac_app_run(MacAppHandle app) {
     auto* sa = static_cast<ShimApp*>(app);
     if (!sa || !sa->qapp) return 1;
     if (sa->mainMenu) {
-        bool exportedDBus = publishGlobalMenuDBus("macOS App", sa->mainMenu);
+        QString appTitle = sa->windows.empty() ? QString("macOS App") : sa->windows.front()->windowTitle();
+        bool exportedDBus = publishGlobalMenuDBus(appTitle, sa->mainMenu);
         if (!exportedDBus) {
             for (ShimWindow* w : sa->windows) {
                 w->setShimMenu(sa->mainMenu);
@@ -763,7 +764,7 @@ MacWindowHandle mac_window_create(const char* title, int width, int height, int 
             auto& ws = g_activeShimApp->windows;
             ws.erase(std::remove(ws.begin(), ws.end(), w), ws.end());
         });
-        if (g_activeShimApp->mainMenu && !publishGlobalMenuDBus("macOS App", g_activeShimApp->mainMenu)) {
+        if (g_activeShimApp->mainMenu && !publishGlobalMenuDBus(w->windowTitle(), g_activeShimApp->mainMenu)) {
             w->setShimMenu(g_activeShimApp->mainMenu);
         }
     }

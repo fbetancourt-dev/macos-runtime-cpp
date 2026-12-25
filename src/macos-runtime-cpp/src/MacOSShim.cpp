@@ -446,7 +446,9 @@ protected:
             if (tbarPressed_ && (me->buttons() & Qt::LeftButton)) {
                 if ((me->globalPosition().toPoint() - pressGlobalPos_).manhattanLength() >= 4) {
                     tbarPressed_ = false;
+                    movingBySystem_ = true;
                     if (windowHandle() && windowHandle()->startSystemMove()) return true;
+                    movingBySystem_ = false;
                     dragging_ = true;
                 }
                 return true;
@@ -496,9 +498,31 @@ protected:
         }
     }
 
+    void moveEvent(QMoveEvent* e) override {
+        if (movingBySystem_) {
+            if (!moveEndTimer_) {
+                moveEndTimer_ = new QTimer(this);
+                moveEndTimer_->setSingleShot(true);
+                connect(moveEndTimer_, &QTimer::timeout, this, [this]() {
+                    movingBySystem_ = false;
+                    bool active = isActiveWindow();
+                    if (traffic_) traffic_->setWindowActive(active);
+                    applyFocusAndMaximizeStyle();
+                });
+            }
+            moveEndTimer_->start(250);
+        }
+        QWidget::moveEvent(e);
+    }
+
     void changeEvent(QEvent* e) override {
         if (e->type() == QEvent::ActivationChange) {
             bool active = isActiveWindow();
+            if (!active && movingBySystem_) {
+                QWidget::changeEvent(e);
+                return;
+            }
+            if (active) movingBySystem_ = false;
             if (traffic_) traffic_->setWindowActive(active);
             applyFocusAndMaximizeStyle();
             if (active) {
@@ -523,6 +547,8 @@ private:
     bool dark_ = false;
     bool dragging_ = false;
     bool tbarPressed_ = false;
+    bool movingBySystem_ = false;
+    QTimer* moveEndTimer_ = nullptr;
     QPoint dragPos_;
     QPoint pressGlobalPos_;
     QVBoxLayout* outer_ = nullptr;

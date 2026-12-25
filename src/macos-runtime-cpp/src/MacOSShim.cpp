@@ -559,16 +559,28 @@ protected:
                 if ((me->globalPosition().toPoint() - pressGlobalPos_).manhattanLength() >= 4) {
                     tbarPressed_ = false;
                     movingBySystem_ = true;
-                    QTimer::singleShot(450, this, [this]() {
-                        if (movingBySystem_ && (!moveEndTimer_ || !moveEndTimer_->isActive())) {
+                    lastDragCursor_ = QCursor::pos();
+                    if (!moveEndTimer_) {
+                        moveEndTimer_ = new QTimer(this);
+                        moveEndTimer_->setSingleShot(true);
+                        connect(moveEndTimer_, &QTimer::timeout, this, [this]() {
+                            if (!movingBySystem_) return;
+                            QPoint cur = QCursor::pos();
+                            if ((QGuiApplication::mouseButtons() & Qt::LeftButton) || cur != lastDragCursor_) {
+                                lastDragCursor_ = cur;
+                                moveEndTimer_->start(400);
+                                return;
+                            }
                             movingBySystem_ = false;
                             bool active = isActiveWindow();
                             if (traffic_) traffic_->setWindowActive(active);
                             applyFocusAndMaximizeStyle();
-                        }
-                    });
+                        });
+                    }
+                    moveEndTimer_->start(1200);
                     if (windowHandle() && windowHandle()->startSystemMove()) return true;
                     movingBySystem_ = false;
+                    moveEndTimer_->stop();
                     dragging_ = true;
                 }
                 return true;
@@ -671,6 +683,7 @@ private:
     QTimer* moveEndTimer_ = nullptr;
     QPoint dragPos_;
     QPoint pressGlobalPos_;
+    QPoint lastDragCursor_;
     QVBoxLayout* outer_ = nullptr;
     QGraphicsDropShadowEffect* shadow_ = nullptr;
     QFrame* shell_ = nullptr;
@@ -1100,7 +1113,10 @@ void mac_stack_clear(MacViewHandle stack) {
     if (!lay) return;
     while (lay->count() > 0) {
         QLayoutItem* it = lay->takeAt(0);
-        if (it->widget()) it->widget()->deleteLater();
+        if (it->widget()) {
+            it->widget()->hide();
+            it->widget()->deleteLater();
+        }
         delete it;
     }
 }

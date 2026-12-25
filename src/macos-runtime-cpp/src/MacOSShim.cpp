@@ -560,8 +560,8 @@ protected:
                     publishGlobalMenuDBus(title_, mm);
                 }
             } else {
-                QTimer::singleShot(150, this, []() {
-                    if (QApplication::activeWindow() == nullptr && QCursor::pos().y() > 42) {
+                QTimer::singleShot(120, this, []() {
+                    if (QApplication::activeWindow() == nullptr) {
                         clearGlobalMenuDBus();
                     }
                 });

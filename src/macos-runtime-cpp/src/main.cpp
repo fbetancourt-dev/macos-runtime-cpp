@@ -680,8 +680,8 @@ private:
                     ? QStringLiteral("WORKSPACE")
                     : txt.toUpper();
                 auto* hdr = new QLabel(hdrTxt);
-                hdr->setAlignment(Qt::AlignCenter);
-                hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding: 6px 0;")
+                hdr->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding: 6px 10px 2px 10px;")
                                        .arg(dark_ ? "#8e8e93" : "#6e6e73"));
                 wl->addWidget(hdr);
                 wl->addWidget(lw, 1);
@@ -709,7 +709,6 @@ private:
         if (cls == "NSRadioButton") {
             auto* rb = new QRadioButton(txt.isEmpty() ? "Choice" : txt);
             rb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
-            rb->setProperty("macCenter", true);
             return rb;
         }
         if (cls == "NSSlider") {

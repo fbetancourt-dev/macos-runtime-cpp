@@ -422,7 +422,9 @@ private:
             vl->setSpacing(6);
             for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
-                if (kw->property("macCenter").toBool() && !kw->inherits("MacSegmentedControl") && !kw->inherits("MacPopUpButton")) {
+                if (kw->inherits("MacPopUpButton") && kw->property("macCenter").toBool()) {
+                    vl->addWidget(kw, 0, Qt::AlignLeft);
+                } else if (kw->property("macCenter").toBool() && !kw->inherits("MacSegmentedControl")) {
                     vl->addWidget(kw, 0, Qt::AlignHCenter);
                 } else {
                     vl->addWidget(kw);
@@ -674,7 +676,10 @@ private:
                 auto* wl = new QVBoxLayout(wrap);
                 wl->setContentsMargins(0, 0, 0, 0);
                 wl->setSpacing(6);
-                auto* hdr = new QLabel(txt.toUpper());
+                const QString hdrTxt = (txt.compare("SwiftUI List", Qt::CaseInsensitive) == 0)
+                    ? QStringLiteral("WORKSPACE")
+                    : txt.toUpper();
+                auto* hdr = new QLabel(hdrTxt);
                 hdr->setAlignment(Qt::AlignCenter);
                 hdr->setStyleSheet(QString("font-size: 10px; font-weight: 700; color: %1; padding: 6px 0;")
                                        .arg(dark_ ? "#8e8e93" : "#6e6e73"));
@@ -769,7 +774,7 @@ private:
         }
         if (cls == "NSTextView") {
             auto* te = new QTextEdit();
-            te->setPlaceholderText(txt.isEmpty() ? "Editor..." : txt);
+            te->setPlaceholderText(txt.isEmpty() ? "Multiline editor..." : txt);
             textViews_.append(te);
             new OverlayScrollWatcher(te);
             return te;

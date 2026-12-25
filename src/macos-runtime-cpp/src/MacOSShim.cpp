@@ -224,6 +224,9 @@ public:
         tbLay->addWidget(traffic_);
         tbLay->addWidget(titleLbl_, 1);
         tbLay->addSpacing(56);
+        titleLbl_->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        tbar->installEventFilter(this);
+        tbar->setMouseTracking(true);
 
         shellLayout_->addWidget(tbar);
 
@@ -350,6 +353,34 @@ protected:
             return;
         }
         QWidget::mouseDoubleClickEvent(e);
+    }
+
+    bool eventFilter(QObject* obj, QEvent* e) override {
+        if (e->type() == QEvent::MouseButtonPress) {
+            auto* me = static_cast<QMouseEvent*>(e);
+            if (me->button() == Qt::LeftButton) {
+                if (windowHandle() && windowHandle()->startSystemMove()) return true;
+                dragPos_ = me->globalPosition().toPoint() - frameGeometry().topLeft();
+                dragging_ = true;
+                return true;
+            }
+        } else if (e->type() == QEvent::MouseMove && dragging_) {
+            auto* me = static_cast<QMouseEvent*>(e);
+            if (me->buttons() & Qt::LeftButton) {
+                move(me->globalPosition().toPoint() - dragPos_);
+                return true;
+            }
+        } else if (e->type() == QEvent::MouseButtonRelease) {
+            dragging_ = false;
+        } else if (e->type() == QEvent::MouseButtonDblClick) {
+            auto* me = static_cast<QMouseEvent*>(e);
+            if (me->button() == Qt::LeftButton) {
+                if (isMaximized()) showNormal();
+                else showMaximized();
+                return true;
+            }
+        }
+        return QWidget::eventFilter(obj, e);
     }
 
     void changeEvent(QEvent* e) override {

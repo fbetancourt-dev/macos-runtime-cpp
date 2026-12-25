@@ -55,6 +55,7 @@ void mac_glass_sidebar_add_view(MacViewHandle sidebar, MacViewHandle child, int 
 MacViewHandle mac_stack_create(int vertical, int spacing);
 void mac_stack_add_view(MacViewHandle stack, MacViewHandle child, int stretch, int align);
 void mac_stack_add_spacer(MacViewHandle stack);
+void mac_stack_clear(MacViewHandle stack);
 
 MacViewHandle mac_box_create(const char* title, int dark);
 void mac_box_add_view(MacViewHandle box, MacViewHandle child);
@@ -67,6 +68,7 @@ void mac_tabview_add_tab(MacViewHandle tabview, const char* title, MacViewHandle
 /* style: 0=body, 1=title, 2=header, 3=caption */
 MacViewHandle mac_label_create(const char* text, int style, int dark);
 MacViewHandle mac_label_set_font(MacViewHandle lbl, int size_pt, int bold, int dark);
+void mac_label_set_text(MacViewHandle lbl, const char* text);
 /* btn_style: 0=normal, 1=primary, 2=destructive, 3=borderless */
 MacViewHandle mac_button_create(const char* title, int primary, MacCallback cb, void* user_data);
 MacViewHandle mac_button_create_styled(const char* title, int btn_style, int enabled, MacCallback cb, void* user_data);
@@ -87,6 +89,7 @@ MacViewHandle mac_outline_add_item(MacViewHandle outline, const char* text);
 MacViewHandle mac_table_create(const char** cols, int col_count);
 void mac_table_add_column(MacViewHandle tbl, const char* title);
 void mac_table_add_row(MacViewHandle tbl, const char** cells, int cell_count);
+void mac_table_clear(MacViewHandle tbl);
 
 MacViewHandle mac_image_sf_create(const char* symbol_name, int width, int height, int dark);
 MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, void* user_data);
@@ -101,6 +104,18 @@ MacViewHandle mac_levelindicator_create(int value, int max_val, int dark);
 MacViewHandle mac_chart_create(const char** labels, const double* values, int count, int dark);
 MacViewHandle mac_markdown_create(const char* md, int dark);
 MacViewHandle mac_lottie_create(const char* anim_name, int dark);
+
+/* 2D Vector Canvas (CoreGraphics / CAD viewport backed by QPainter) */
+MacViewHandle mac_canvas_create(int dark);
+void mac_canvas_clear(MacViewHandle canvas);
+void mac_canvas_set_bounds(MacViewHandle canvas, double min_x, double min_y, double max_x, double max_y);
+void mac_canvas_add_line(MacViewHandle canvas, double x1, double y1, double x2, double y2, double width, const char* hex_color, double alpha);
+void mac_canvas_add_rect(MacViewHandle canvas, double x, double y, double w, double h, double stroke_w, const char* hex_color, int filled, double alpha);
+void mac_canvas_add_circle(MacViewHandle canvas, double cx, double cy, double r, double stroke_w, const char* hex_color, int filled, double alpha);
+void mac_canvas_add_arc(MacViewHandle canvas, double cx, double cy, double r, double start_deg, double span_deg, double stroke_w, const char* hex_color, double alpha);
+void mac_canvas_add_text(MacViewHandle canvas, double x, double y, double size, const char* text, const char* hex_color, double alpha);
+void mac_canvas_fit(MacViewHandle canvas);
+void mac_canvas_zoom(MacViewHandle canvas, double factor);
 
 #ifdef __cplusplus
 }

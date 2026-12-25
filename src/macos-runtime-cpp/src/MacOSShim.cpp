@@ -1069,7 +1069,7 @@ void mac_stack_add_view(MacViewHandle stack, MacViewHandle child, int stretch, i
     if (!w || !kw) return;
     auto* lay = qobject_cast<QBoxLayout*>(w->layout());
     if (!lay) return;
-    bool fullWidth = qobject_cast<QGroupBox*>(kw) || qobject_cast<QScrollArea*>(kw) || qobject_cast<QTabWidget*>(kw) || qobject_cast<QTableWidget*>(kw);
+    bool fullWidth = qobject_cast<QGroupBox*>(kw) || qobject_cast<QScrollArea*>(kw) || qobject_cast<QTabWidget*>(kw) || qobject_cast<QTableWidget*>(kw) || kw->property("macFullWidth").toBool();
     int useStretch = qobject_cast<QTableWidget*>(kw) || qobject_cast<QScrollArea*>(kw) || qobject_cast<QTabWidget*>(kw) ? std::max(stretch, 1) : stretch;
     if (fullWidth) {
         lay->addWidget(kw, useStretch);
@@ -1090,6 +1090,18 @@ void mac_stack_add_spacer(MacViewHandle stack) {
     if (!w) return;
     if (auto* lay = qobject_cast<QBoxLayout*>(w->layout())) {
         lay->addStretch(1);
+    }
+}
+
+void mac_stack_clear(MacViewHandle stack) {
+    auto* w = static_cast<QWidget*>(stack);
+    if (!w) return;
+    auto* lay = qobject_cast<QBoxLayout*>(w->layout());
+    if (!lay) return;
+    while (lay->count() > 0) {
+        QLayoutItem* it = lay->takeAt(0);
+        if (it->widget()) it->widget()->deleteLater();
+        delete it;
     }
 }
 
@@ -1160,6 +1172,11 @@ MacViewHandle mac_label_set_font(MacViewHandle lbl_h, int size_pt, int bold, int
                            .arg(bold ? "700" : "400")
                            .arg(dark ? "#e5e9f0" : "#1d1d1f"));
     return lbl_h;
+}
+
+void mac_label_set_text(MacViewHandle lbl_h, const char* text) {
+    auto* lbl = qobject_cast<QLabel*>(static_cast<QWidget*>(lbl_h));
+    if (lbl) lbl->setText(text ? QString::fromUtf8(text) : QString());
 }
 
 MacViewHandle mac_button_create(const char* title, int primary, MacCallback cb, void* user_data) {
@@ -1368,6 +1385,11 @@ void mac_table_add_row(MacViewHandle tbl, const char** cells, int cell_count) {
     }
 }
 
+void mac_table_clear(MacViewHandle tbl) {
+    auto* tw = qobject_cast<QTableWidget*>(static_cast<QWidget*>(tbl));
+    if (tw) tw->setRowCount(0);
+}
+
 MacViewHandle mac_image_sf_create(const char* symbol_name, int width, int height, int dark) {
     int w = width > 0 ? width : 64;
     int h = height > 0 ? height : 64;
@@ -1477,6 +1499,293 @@ MacViewHandle mac_lottie_create(const char* anim_name, int dark) {
     auto* lt = new MacLottieView(anim_name ? QString::fromUtf8(anim_name) : QString("pulse"), dark != 0);
     lt->setFixedSize(110, 110);
     return static_cast<MacViewHandle>(lt);
+}
+
+class EagleCanvasWidget : public QWidget {
+public:
+    enum Kind { Line, Rect, Circle, Arc, Text };
+    struct Prim {
+        Kind kind;
+        double x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        double strokeW = 0.2;
+        QColor color;
+        bool filled = false;
+        double alpha = 1.0;
+        QString text;
+    };
+
+    explicit EagleCanvasWidget(bool dark, QWidget* parent = nullptr)
+        : QWidget(parent), dark_(dark) {
+        setMinimumSize(480, 360);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+        setProperty("macFullWidth", true);
+        setMouseTracking(true);
+    }
+
+    void clearPrimitives() {
+        prims_.clear();
+        update();
+    }
+
+    void setBounds(double minX, double minY, double maxX, double maxY) {
+        minX_ = minX; minY_ = minY;
+        maxX_ = (maxX > minX) ? maxX : (minX + 10.0);
+        maxY_ = (maxY > minY) ? maxY : (minY + 10.0);
+        hasBounds_ = true;
+        fitToView();
+    }
+
+    void addPrimitive(const Prim& p) {
+        prims_.append(p);
+        update();
+    }
+
+    void fitToView() {
+        zoom_ = 1.0;
+        pan_ = QPointF(0.0, 0.0);
+        update();
+    }
+
+    void zoomBy(double factor) {
+        zoom_ = qBound(0.15, zoom_ * factor, 40.0);
+        update();
+    }
+
+protected:
+    void wheelEvent(QWheelEvent* e) override {
+        double delta = e->angleDelta().y();
+        if (delta != 0.0) {
+            zoomBy(delta > 0 ? 1.15 : 1.0 / 1.15);
+            e->accept();
+            return;
+        }
+        QWidget::wheelEvent(e);
+    }
+
+    void mousePressEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton || e->button() == Qt::MiddleButton) {
+            panning_ = true;
+            lastMouse_ = e->position();
+            setCursor(Qt::ClosedHandCursor);
+            e->accept();
+            return;
+        }
+        QWidget::mousePressEvent(e);
+    }
+
+    void mouseMoveEvent(QMouseEvent* e) override {
+        if (panning_) {
+            QPointF d = e->position() - lastMouse_;
+            lastMouse_ = e->position();
+            pan_ += d;
+            update();
+            e->accept();
+            return;
+        }
+        QWidget::mouseMoveEvent(e);
+    }
+
+    void mouseReleaseEvent(QMouseEvent* e) override {
+        if (panning_) {
+            panning_ = false;
+            unsetCursor();
+        }
+        QWidget::mouseReleaseEvent(e);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent* e) override {
+        if (e->button() == Qt::LeftButton) {
+            fitToView();
+            e->accept();
+            return;
+        }
+        QWidget::mouseDoubleClickEvent(e);
+    }
+
+    void paintEvent(QPaintEvent*) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing, true);
+
+        QColor bg = dark_ ? QColor("#111318") : QColor("#181b22");
+        p.fillRect(rect(), bg);
+
+        // Subtle CAD grid
+        p.setPen(QPen(QColor(255, 255, 255, 14), 1.0));
+        for (int gx = 0; gx < width(); gx += 32) p.drawLine(gx, 0, gx, height());
+        for (int gy = 0; gy < height(); gy += 32) p.drawLine(0, gy, width(), gy);
+
+        double bw = hasBounds_ ? (maxX_ - minX_) : 100.0;
+        double bh = hasBounds_ ? (maxY_ - minY_) : 100.0;
+        double pad = 28.0;
+        double availW = qMax(10.0, width() - pad * 2.0);
+        double availH = qMax(10.0, height() - pad * 2.0);
+        double baseScale = qMin(availW / bw, availH / bh) * zoom_;
+
+        double cxWorld = minX_ + bw * 0.5;
+        double cyWorld = minY_ + bh * 0.5;
+        double cxScreen = width() * 0.5 + pan_.x();
+        double cyScreen = height() * 0.5 + pan_.y();
+
+        auto mapPt = [&](double wx, double wy) -> QPointF {
+            return QPointF(cxScreen + (wx - cxWorld) * baseScale,
+                           cyScreen - (wy - cyWorld) * baseScale);
+        };
+
+        for (const Prim& pr : prims_) {
+            QColor c = pr.color;
+            c.setAlphaF(qBound(0.05, pr.alpha, 1.0));
+            double sw = qMax(1.0, pr.strokeW * baseScale);
+
+            switch (pr.kind) {
+            case Line: {
+                QPen pen(c, sw, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+                p.setPen(pen);
+                p.setBrush(Qt::NoBrush);
+                p.drawLine(mapPt(pr.x1, pr.y1), mapPt(pr.x2, pr.y2));
+                break;
+            }
+            case Rect: {
+                QPointF p1 = mapPt(pr.x1, pr.y1);
+                QPointF p2 = mapPt(pr.x1 + pr.x2, pr.y1 + pr.y2);
+                QRectF rr(QPointF(qMin(p1.x(), p2.x()), qMin(p1.y(), p2.y())),
+                          QPointF(qMax(p1.x(), p2.x()), qMax(p1.y(), p2.y())));
+                if (pr.filled) {
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(c);
+                } else {
+                    p.setPen(QPen(c, sw));
+                    p.setBrush(Qt::NoBrush);
+                }
+                p.drawRect(rr);
+                break;
+            }
+            case Circle: {
+                QPointF ctr = mapPt(pr.x1, pr.y1);
+                double rad = qMax(1.2, pr.x2 * baseScale);
+                if (pr.filled) {
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(c);
+                } else {
+                    p.setPen(QPen(c, sw));
+                    p.setBrush(Qt::NoBrush);
+                }
+                p.drawEllipse(ctr, rad, rad);
+                break;
+            }
+            case Arc: {
+                QPointF ctr = mapPt(pr.x1, pr.y1);
+                double rad = qMax(1.5, pr.x2 * baseScale);
+                QRectF rr(ctr.x() - rad, ctr.y() - rad, rad * 2.0, rad * 2.0);
+                p.setPen(QPen(c, 1.8, Qt::SolidLine, Qt::RoundCap));
+                p.setBrush(Qt::NoBrush);
+                p.drawArc(rr, int(pr.y2 * 16.0), int(pr.strokeW * 16.0));
+                break;
+            }
+            case Text: {
+                QPointF pt = mapPt(pr.x1, pr.y1);
+                p.setPen(c);
+                QFont f = p.font();
+                f.setPixelSize(qBound(8, int(pr.x2 * baseScale), 24));
+                f.setBold(true);
+                p.setFont(f);
+                p.drawText(pt, pr.text);
+                break;
+            }
+            }
+        }
+    }
+
+private:
+    bool dark_ = true;
+    bool hasBounds_ = false;
+    double minX_ = 0, minY_ = 0, maxX_ = 100, maxY_ = 100;
+    double zoom_ = 1.0;
+    QPointF pan_{0.0, 0.0};
+    bool panning_ = false;
+    QPointF lastMouse_;
+    QVector<Prim> prims_;
+};
+
+MacViewHandle mac_canvas_create(int dark) {
+    return static_cast<MacViewHandle>(new EagleCanvasWidget(dark != 0));
+}
+
+void mac_canvas_clear(MacViewHandle canvas) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->clearPrimitives();
+}
+
+void mac_canvas_set_bounds(MacViewHandle canvas, double min_x, double min_y, double max_x, double max_y) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->setBounds(min_x, min_y, max_x, max_y);
+}
+
+void mac_canvas_add_line(MacViewHandle canvas, double x1, double y1, double x2, double y2, double width, const char* hex_color, double alpha) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
+        EagleCanvasWidget::Prim pr;
+        pr.kind = EagleCanvasWidget::Line;
+        pr.x1 = x1; pr.y1 = y1; pr.x2 = x2; pr.y2 = y2;
+        pr.strokeW = width;
+        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#ff5555");
+        pr.alpha = alpha;
+        c->addPrimitive(pr);
+    }
+}
+
+void mac_canvas_add_rect(MacViewHandle canvas, double x, double y, double w, double h, double stroke_w, const char* hex_color, int filled, double alpha) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
+        EagleCanvasWidget::Prim pr;
+        pr.kind = EagleCanvasWidget::Rect;
+        pr.x1 = x; pr.y1 = y; pr.x2 = w; pr.y2 = h;
+        pr.strokeW = stroke_w;
+        pr.filled = (filled != 0);
+        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#44aa44");
+        pr.alpha = alpha;
+        c->addPrimitive(pr);
+    }
+}
+
+void mac_canvas_add_circle(MacViewHandle canvas, double cx, double cy, double r, double stroke_w, const char* hex_color, int filled, double alpha) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
+        EagleCanvasWidget::Prim pr;
+        pr.kind = EagleCanvasWidget::Circle;
+        pr.x1 = cx; pr.y1 = cy; pr.x2 = r;
+        pr.strokeW = stroke_w;
+        pr.filled = (filled != 0);
+        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#44cc77");
+        pr.alpha = alpha;
+        c->addPrimitive(pr);
+    }
+}
+
+void mac_canvas_add_arc(MacViewHandle canvas, double cx, double cy, double r, double start_deg, double span_deg, double stroke_w, const char* hex_color, double alpha) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
+        EagleCanvasWidget::Prim pr;
+        pr.kind = EagleCanvasWidget::Arc;
+        pr.x1 = cx; pr.y1 = cy; pr.x2 = r; pr.y2 = start_deg;
+        pr.strokeW = span_deg; // stored in strokeW; rendered with 1px-2px pen
+        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#cccccc");
+        pr.alpha = alpha;
+        c->addPrimitive(pr);
+    }
+}
+
+void mac_canvas_add_text(MacViewHandle canvas, double x, double y, double size, const char* text, const char* hex_color, double alpha) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
+        EagleCanvasWidget::Prim pr;
+        pr.kind = EagleCanvasWidget::Text;
+        pr.x1 = x; pr.y1 = y; pr.x2 = size;
+        pr.text = text ? QString::fromUtf8(text) : QString();
+        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#e5e9f0");
+        pr.alpha = alpha;
+        c->addPrimitive(pr);
+    }
+}
+
+void mac_canvas_fit(MacViewHandle canvas) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->fitToView();
+}
+
+void mac_canvas_zoom(MacViewHandle canvas, double factor) {
+    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->zoomBy(factor);
 }
 
 } // extern "C"

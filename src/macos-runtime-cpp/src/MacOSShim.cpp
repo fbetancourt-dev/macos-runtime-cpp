@@ -32,6 +32,7 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollArea>
 #include <QSlider>
 #include <QSplitter>
 #include <QTabWidget>
@@ -65,6 +66,9 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
             "QPushButton:hover { background: rgba(255,255,255,0.18); border-color: #0a84ff; }"
             "QPushButton#primaryBtn { background-color: %3; border: 1px solid %3; color: %4; font-weight: 600; }"
             "QPushButton#primaryBtn:hover { background-color: #409cff; }"
+            "QPushButton#destructiveBtn { background-color: #ff453a; border: none; color: white; font-weight: 600; }"
+            "QPushButton#borderlessBtn { background: transparent; border: none; color: #0a84ff; font-weight: 500; padding: 5px 10px; }"
+            "QPushButton:disabled { color: #7a808c; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.08); }"
             "QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
             "QComboBox#macPopupButton { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 3px 26px 3px 9px; color: #f5f5f7; font-size: 12px; }"
             "QCheckBox, QRadioButton { color: #e5e9f0; font-size: 12px; spacing: 8px; }"
@@ -101,6 +105,9 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
         "QPushButton:hover { background: #f0f0f5; border-color: #007aff; }"
         "QPushButton#primaryBtn { background-color: %3; border: 1px solid %3; color: %4; font-weight: 600; }"
         "QPushButton#primaryBtn:hover { background-color: #1a88ff; }"
+        "QPushButton#destructiveBtn { background-color: #ff3b30; border: none; color: white; font-weight: 600; }"
+        "QPushButton#borderlessBtn { background: transparent; border: none; color: #007aff; font-weight: 500; padding: 5px 10px; }"
+        "QPushButton:disabled { color: #aeaeb2; background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.08); }"
         "QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
         "QComboBox#macPopupButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 6px; padding: 3px 26px 3px 9px; color: #1d1d1f; font-size: 12px; }"
         "QCheckBox, QRadioButton { color: #1d1d1f; font-size: 12px; spacing: 8px; }"
@@ -894,13 +901,19 @@ void mac_stack_add_view(MacViewHandle stack, MacViewHandle child, int stretch, i
     if (!w || !kw) return;
     auto* lay = qobject_cast<QBoxLayout*>(w->layout());
     if (!lay) return;
+    bool fullWidth = qobject_cast<QGroupBox*>(kw) || qobject_cast<QScrollArea*>(kw) || qobject_cast<QTabWidget*>(kw) || qobject_cast<QTableWidget*>(kw);
+    int useStretch = qobject_cast<QTableWidget*>(kw) || qobject_cast<QScrollArea*>(kw) || qobject_cast<QTabWidget*>(kw) ? std::max(stretch, 1) : stretch;
+    if (fullWidth) {
+        lay->addWidget(kw, useStretch);
+        return;
+    }
     Qt::Alignment a = Qt::AlignLeft;
     if (align == 1) a = Qt::AlignCenter;
     else if (align == 2) a = Qt::AlignRight;
     if (qobject_cast<QVBoxLayout*>(lay) && (kw->property("macCenter").toBool() || align == 1)) {
-        lay->addWidget(kw, stretch, Qt::AlignHCenter);
+        lay->addWidget(kw, useStretch, Qt::AlignHCenter);
     } else {
-        lay->addWidget(kw, stretch, a);
+        lay->addWidget(kw, useStretch, a);
     }
 }
 
@@ -915,8 +928,9 @@ void mac_stack_add_spacer(MacViewHandle stack) {
 MacViewHandle mac_box_create(const char* title, int dark) {
     Q_UNUSED(dark);
     auto* gb = new QGroupBox(title ? QString::fromUtf8(title) : QString());
+    gb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     auto* lay = new QVBoxLayout(gb);
-    lay->setContentsMargins(10, 12, 10, 10);
+    lay->setContentsMargins(12, 14, 12, 12);
     lay->setSpacing(8);
     return static_cast<MacViewHandle>(gb);
 }
@@ -928,6 +942,18 @@ void mac_box_add_view(MacViewHandle box, MacViewHandle child) {
     if (auto* lay = qobject_cast<QVBoxLayout*>(gb->layout())) {
         lay->addWidget(kw);
     }
+}
+
+MacViewHandle mac_scrollview_create(MacViewHandle content) {
+    auto* sa = new QScrollArea();
+    sa->setWidgetResizable(true);
+    sa->setFrameShape(QFrame::NoFrame);
+    sa->setStyleSheet("QScrollArea { background: transparent; border: none; } QScrollArea > QWidget > QWidget { background: transparent; }");
+    if (auto* w = static_cast<QWidget*>(content)) {
+        sa->setWidget(w);
+    }
+    new OverlayScrollWatcher(sa);
+    return static_cast<MacViewHandle>(sa);
 }
 
 MacViewHandle mac_tabview_create(void) {
@@ -969,10 +995,17 @@ MacViewHandle mac_label_set_font(MacViewHandle lbl_h, int size_pt, int bold, int
 }
 
 MacViewHandle mac_button_create(const char* title, int primary, MacCallback cb, void* user_data) {
+    return mac_button_create_styled(title, primary ? 1 : 0, 1, cb, user_data);
+}
+
+MacViewHandle mac_button_create_styled(const char* title, int btn_style, int enabled, MacCallback cb, void* user_data) {
     auto* b = new QPushButton(title ? QString::fromUtf8(title) : QString("Button"));
-    b->setCursor(Qt::PointingHandCursor);
+    b->setCursor(enabled ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    b->setEnabled(enabled != 0);
     b->setProperty("macCenter", true);
-    if (primary) b->setObjectName("primaryBtn");
+    if (btn_style == 1) b->setObjectName("primaryBtn");
+    else if (btn_style == 2) b->setObjectName("destructiveBtn");
+    else if (btn_style == 3) b->setObjectName("borderlessBtn");
     if (cb) {
         QObject::connect(b, &QPushButton::clicked, b, [cb, user_data]() { cb(user_data); });
     }
@@ -1042,9 +1075,16 @@ MacViewHandle mac_slider_create(double min_val, double max_val, double value, Ma
 }
 
 MacViewHandle mac_stepper_create(double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data) {
+    return mac_stepper_create_step(min_val, max_val, value, 1.0, cb, user_data);
+}
+
+MacViewHandle mac_stepper_create_step(double min_val, double max_val, double value, double step, MacDoubleCallback cb, void* user_data) {
     auto* sp = new QDoubleSpinBox();
     sp->setRange(min_val, max_val);
+    sp->setSingleStep(step > 0 ? step : 1.0);
+    sp->setDecimals(step < 1.0 ? 2 : 0);
     sp->setValue(value);
+    sp->setMinimumHeight(30);
     if (cb) {
         QObject::connect(sp, QOverload<double>::of(&QDoubleSpinBox::valueChanged), sp, [cb, user_data](double v) {
             cb(v, user_data);
@@ -1068,6 +1108,7 @@ MacViewHandle mac_progress_create(double value, int indeterminate) {
 MacViewHandle mac_datepicker_create(void) {
     auto* dp = new QDateTimeEdit(QDateTime::currentDateTime());
     dp->setCalendarPopup(true);
+    dp->setMinimumHeight(30);
     return static_cast<MacViewHandle>(dp);
 }
 

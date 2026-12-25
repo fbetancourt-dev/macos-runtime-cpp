@@ -56,6 +56,7 @@ void mac_stack_add_spacer(MacViewHandle stack);
 MacViewHandle mac_box_create(const char* title, int dark);
 void mac_box_add_view(MacViewHandle box, MacViewHandle child);
 
+MacViewHandle mac_scrollview_create(MacViewHandle content);
 MacViewHandle mac_tabview_create(void);
 void mac_tabview_add_tab(MacViewHandle tabview, const char* title, MacViewHandle page);
 
@@ -63,13 +64,16 @@ void mac_tabview_add_tab(MacViewHandle tabview, const char* title, MacViewHandle
 /* style: 0=body, 1=title, 2=header, 3=caption */
 MacViewHandle mac_label_create(const char* text, int style, int dark);
 MacViewHandle mac_label_set_font(MacViewHandle lbl, int size_pt, int bold, int dark);
+/* btn_style: 0=normal, 1=primary, 2=destructive, 3=borderless */
 MacViewHandle mac_button_create(const char* title, int primary, MacCallback cb, void* user_data);
+MacViewHandle mac_button_create_styled(const char* title, int btn_style, int enabled, MacCallback cb, void* user_data);
 MacViewHandle mac_checkbox_create(const char* title, int checked, MacBoolCallback cb, void* user_data);
 MacViewHandle mac_radio_create(const char* title, int checked, MacBoolCallback cb, void* user_data);
 MacViewHandle mac_segmented_create(const char** items, int count, int selected, int dark, MacIndexCallback cb, void* user_data);
 MacViewHandle mac_popup_create(const char** items, int count, int selected, MacIndexCallback cb, void* user_data);
 MacViewHandle mac_slider_create(double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data);
 MacViewHandle mac_stepper_create(double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data);
+MacViewHandle mac_stepper_create_step(double min_val, double max_val, double value, double step, MacDoubleCallback cb, void* user_data);
 MacViewHandle mac_progress_create(double value, int indeterminate);
 MacViewHandle mac_datepicker_create(void);
 MacViewHandle mac_colorwell_create(const char* hex_color, MacTextCallback cb, void* user_data);

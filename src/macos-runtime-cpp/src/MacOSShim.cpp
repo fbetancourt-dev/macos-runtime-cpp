@@ -504,6 +504,25 @@ protected:
         }
     }
 
+    void endSystemMoveSync() {
+        if (!movingBySystem_) return;
+        movingBySystem_ = false;
+        bool active = isActiveWindow();
+        if (traffic_) traffic_->setWindowActive(active);
+        applyFocusAndMaximizeStyle();
+    }
+
+    bool beginSystemMoveOrDrag(const QPoint& globalPos) {
+        movingBySystem_ = true;
+        if (windowHandle() && windowHandle()->startSystemMove()) {
+            return true;
+        }
+        movingBySystem_ = false;
+        dragPos_ = globalPos - frameGeometry().topLeft();
+        dragging_ = true;
+        return false;
+    }
+
     void mousePressEvent(QMouseEvent* e) override {
         if (e->button() == Qt::LeftButton) {
             Qt::Edges edges = edgesAt(e->position());
@@ -511,9 +530,7 @@ protected:
                 if (windowHandle() && windowHandle()->startSystemResize(edges)) return;
             }
             if (e->position().y() <= 48) {
-                if (windowHandle() && windowHandle()->startSystemMove()) return;
-                dragPos_ = e->globalPosition().toPoint() - frameGeometry().topLeft();
-                dragging_ = true;
+                beginSystemMoveOrDrag(e->globalPosition().toPoint());
                 return;
             }
         }
@@ -521,6 +538,7 @@ protected:
     }
 
     void mouseMoveEvent(QMouseEvent* e) override {
+        if (movingBySystem_) endSystemMoveSync();
         if (dragging_ && (e->buttons() & Qt::LeftButton)) {
             move(e->globalPosition().toPoint() - dragPos_);
             return;
@@ -531,7 +549,13 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* e) override {
         dragging_ = false;
+        if (movingBySystem_) endSystemMoveSync();
         QWidget::mouseReleaseEvent(e);
+    }
+
+    void enterEvent(QEnterEvent* e) override {
+        if (movingBySystem_) endSystemMoveSync();
+        QWidget::enterEvent(e);
     }
 
     void mouseDoubleClickEvent(QMouseEvent* e) override {
@@ -558,30 +582,7 @@ protected:
             if (tbarPressed_ && (me->buttons() & Qt::LeftButton)) {
                 if ((me->globalPosition().toPoint() - pressGlobalPos_).manhattanLength() >= 4) {
                     tbarPressed_ = false;
-                    movingBySystem_ = true;
-                    lastDragCursor_ = QCursor::pos();
-                    if (!moveEndTimer_) {
-                        moveEndTimer_ = new QTimer(this);
-                        moveEndTimer_->setSingleShot(true);
-                        connect(moveEndTimer_, &QTimer::timeout, this, [this]() {
-                            if (!movingBySystem_) return;
-                            QPoint cur = QCursor::pos();
-                            if ((QGuiApplication::mouseButtons() & Qt::LeftButton) || cur != lastDragCursor_) {
-                                lastDragCursor_ = cur;
-                                moveEndTimer_->start(400);
-                                return;
-                            }
-                            movingBySystem_ = false;
-                            bool active = isActiveWindow();
-                            if (traffic_) traffic_->setWindowActive(active);
-                            applyFocusAndMaximizeStyle();
-                        });
-                    }
-                    moveEndTimer_->start(1200);
-                    if (windowHandle() && windowHandle()->startSystemMove()) return true;
-                    movingBySystem_ = false;
-                    moveEndTimer_->stop();
-                    dragging_ = true;
+                    beginSystemMoveOrDrag(me->globalPosition().toPoint());
                 }
                 return true;
             }
@@ -606,7 +607,7 @@ protected:
     }
 
     void applyFocusAndMaximizeStyle() {
-        bool active = isActiveWindow();
+        bool active = isActiveWindow() || movingBySystem_;
         bool max = isMaximized();
         if (outer_) outer_->setContentsMargins(max ? 0 : 10, max ? 0 : 10, max ? 0 : 10, max ? 0 : 10);
         if (shadow_) {
@@ -630,38 +631,21 @@ protected:
         }
     }
 
-    void moveEvent(QMoveEvent* e) override {
-        if (movingBySystem_) {
-            if (!moveEndTimer_) {
-                moveEndTimer_ = new QTimer(this);
-                moveEndTimer_->setSingleShot(true);
-                connect(moveEndTimer_, &QTimer::timeout, this, [this]() {
-                    movingBySystem_ = false;
-                    bool active = isActiveWindow();
-                    if (traffic_) traffic_->setWindowActive(active);
-                    applyFocusAndMaximizeStyle();
-                });
-            }
-            moveEndTimer_->start(250);
-        }
-        QWidget::moveEvent(e);
-    }
-
     void changeEvent(QEvent* e) override {
         if (e->type() == QEvent::ActivationChange) {
             bool active = isActiveWindow();
-            if (!active && movingBySystem_) {
-                QWidget::changeEvent(e);
-                return;
-            }
-            if (active) movingBySystem_ = false;
-            if (traffic_) traffic_->setWindowActive(active);
-            applyFocusAndMaximizeStyle();
             if (active) {
+                movingBySystem_ = false;
+                if (traffic_) traffic_->setWindowActive(true);
+                applyFocusAndMaximizeStyle();
                 if (ShimMenu* mm = getActiveMainMenu()) {
                     publishGlobalMenuDBus(title_, mm);
                 }
             } else {
+                if (!movingBySystem_) {
+                    if (traffic_) traffic_->setWindowActive(false);
+                    applyFocusAndMaximizeStyle();
+                }
                 QTimer::singleShot(120, this, []() {
                     if (QApplication::activeWindow() == nullptr) {
                         clearGlobalMenuDBus();
@@ -680,10 +664,8 @@ private:
     bool dragging_ = false;
     bool tbarPressed_ = false;
     bool movingBySystem_ = false;
-    QTimer* moveEndTimer_ = nullptr;
     QPoint dragPos_;
     QPoint pressGlobalPos_;
-    QPoint lastDragCursor_;
     QVBoxLayout* outer_ = nullptr;
     QGraphicsDropShadowEffect* shadow_ = nullptr;
     QFrame* shell_ = nullptr;

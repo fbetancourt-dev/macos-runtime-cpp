@@ -29,6 +29,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
@@ -794,11 +795,17 @@ void mac_window_show(MacWindowHandle win) {
 int mac_window_save_png(MacWindowHandle win, const char* png_path) {
     auto* w = static_cast<ShimWindow*>(win);
     if (!w || !png_path) return 0;
+    if (g_activeShimApp) {
+        const auto& ws = g_activeShimApp->windows;
+        if (std::find(ws.begin(), ws.end(), w) == ws.end()) return 0;
+    }
+    QPointer<ShimWindow> guard(w);
     w->show();
     QApplication::processEvents();
+    if (guard.isNull()) return 0;
     QString outPath = QString::fromUtf8(png_path);
     QDir().mkpath(QFileInfo(outPath).absolutePath());
-    return w->grab().save(outPath) ? 1 : 0;
+    return guard->grab().save(outPath) ? 1 : 0;
 }
 
 MacViewHandle mac_view_create(void) {

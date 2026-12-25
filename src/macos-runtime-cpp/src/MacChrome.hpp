@@ -633,12 +633,14 @@ public:
     }
 private slots:
     void hideBars() {
-        if (area_->verticalScrollBar()->underMouse() || area_->horizontalScrollBar()->underMouse()) {
+        auto* vsb = area_->verticalScrollBar();
+        auto* hsb = area_->horizontalScrollBar();
+        if (vsb->underMouse() || hsb->underMouse() || vsb->isSliderDown() || hsb->isSliderDown()) {
             timer_->start(800);
             return;
         }
-        area_->verticalScrollBar()->setVisible(false);
-        area_->horizontalScrollBar()->setVisible(false);
+        vsb->setVisible(false);
+        hsb->setVisible(false);
     }
     void reveal() {
         auto* vsb = area_->verticalScrollBar();

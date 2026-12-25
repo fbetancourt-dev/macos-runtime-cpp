@@ -192,16 +192,16 @@ public:
         setMinimumSize(360, 240);
         resize(w, h);
 
-        auto* outer = new QVBoxLayout(this);
-        outer->setContentsMargins(8, 8, 8, 8);
+        outer_ = new QVBoxLayout(this);
+        outer_->setContentsMargins(8, 8, 8, 8);
 
         shell_ = new QFrame(this);
         shell_->setObjectName("macRuntimeShell");
-        auto* shadow = new QGraphicsDropShadowEffect(shell_);
-        shadow->setBlurRadius(18);
-        shadow->setOffset(0, 3);
-        shadow->setColor(QColor(0, 0, 0, 55));
-        shell_->setGraphicsEffect(shadow);
+        shadow_ = new QGraphicsDropShadowEffect(shell_);
+        shadow_->setBlurRadius(18);
+        shadow_->setOffset(0, 3);
+        shadow_->setColor(QColor(0, 0, 0, 55));
+        shell_->setGraphicsEffect(shadow_);
 
         shellLayout_ = new QVBoxLayout(shell_);
         shellLayout_->setContentsMargins(0, 0, 0, 0);
@@ -236,7 +236,7 @@ public:
         contentLayout_->setSpacing(0);
         shellLayout_->addWidget(contentHost_, 1);
 
-        outer->addWidget(shell_);
+        outer_->addWidget(shell_);
         shell_->setStyleSheet(buildAppKitStyleSheet(dark_));
         setMouseTracking(true);
         shell_->setMouseTracking(true);
@@ -386,6 +386,18 @@ protected:
     void changeEvent(QEvent* e) override {
         if (e->type() == QEvent::ActivationChange && traffic_) {
             traffic_->setWindowActive(isActiveWindow());
+        } else if (e->type() == QEvent::WindowStateChange) {
+            bool max = isMaximized();
+            if (outer_) outer_->setContentsMargins(max ? 0 : 8, max ? 0 : 8, max ? 0 : 8, max ? 0 : 8);
+            if (shadow_) shadow_->setEnabled(!max);
+            if (shell_) {
+                QString ss = buildAppKitStyleSheet(dark_);
+                if (max) {
+                    ss.replace("border-radius: 12px;", "border-radius: 0px;");
+                    ss.replace("border-top-left-radius: 12px; border-top-right-radius: 12px;", "border-top-left-radius: 0px; border-top-right-radius: 0px;");
+                }
+                shell_->setStyleSheet(ss);
+            }
         }
         QWidget::changeEvent(e);
     }
@@ -395,6 +407,8 @@ private:
     bool dark_ = false;
     bool dragging_ = false;
     QPoint dragPos_;
+    QVBoxLayout* outer_ = nullptr;
+    QGraphicsDropShadowEffect* shadow_ = nullptr;
     QFrame* shell_ = nullptr;
     QVBoxLayout* shellLayout_ = nullptr;
     TrafficLightGroup* traffic_ = nullptr;

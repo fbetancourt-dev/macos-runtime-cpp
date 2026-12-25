@@ -348,12 +348,101 @@ public:
     void setShimContent(QWidget* root) {
         if (!root) return;
         if (contentLayout_->count() == 1 && contentLayout_->itemAt(0)->widget() == root) return;
+
+        // Capture focus, cursor, and scroll state before replacing the widget tree.
+        QString focusClass;
+        QString focusObjName;
+        int focusOrdinal = -1;
+        int cursorPos = -1;
+        int selStart = -1;
+        int selLen = 0;
+
+        QWidget* fw = QApplication::focusWidget();
+        if (fw && contentHost_ && contentHost_->isAncestorOf(fw)) {
+            focusClass = QString::fromLatin1(fw->metaObject()->className());
+            focusObjName = fw->objectName();
+            int ord = 0;
+            for (QWidget* w : contentHost_->findChildren<QWidget*>()) {
+                if (QString::fromLatin1(w->metaObject()->className()) == focusClass) {
+                    if (w == fw) {
+                        focusOrdinal = ord;
+                        break;
+                    }
+                    ++ord;
+                }
+            }
+            if (auto* le = qobject_cast<QLineEdit*>(fw)) {
+                cursorPos = le->cursorPosition();
+                if (le->hasSelectedText()) {
+                    selStart = le->selectionStart();
+                    selLen = le->selectedText().length();
+                }
+            }
+        }
+
+        struct ScrollSnap { int v; int h; };
+        QList<ScrollSnap> scrollSnaps;
+        if (contentHost_) {
+            for (QAbstractScrollArea* sa : contentHost_->findChildren<QAbstractScrollArea*>()) {
+                int vv = sa->verticalScrollBar() ? sa->verticalScrollBar()->value() : 0;
+                int hv = sa->horizontalScrollBar() ? sa->horizontalScrollBar()->value() : 0;
+                scrollSnaps.append({vv, hv});
+            }
+        }
+
         while (contentLayout_->count() > 0) {
             QLayoutItem* it = contentLayout_->takeAt(0);
             if (it->widget() && it->widget() != root) it->widget()->deleteLater();
             delete it;
         }
         contentLayout_->addWidget(root, 1);
+
+        // Restore focus & cursor immediately if matching widget exists.
+        if (!focusClass.isEmpty() && focusOrdinal >= 0) {
+            QWidget* target = nullptr;
+            if (!focusObjName.isEmpty()) {
+                target = root->findChild<QWidget*>(focusObjName);
+            }
+            if (!target) {
+                int ord = 0;
+                for (QWidget* w : root->findChildren<QWidget*>()) {
+                    if (QString::fromLatin1(w->metaObject()->className()) == focusClass) {
+                        if (ord == focusOrdinal) {
+                            target = w;
+                            break;
+                        }
+                        ++ord;
+                    }
+                }
+            }
+            if (target) {
+                target->setFocus(Qt::OtherFocusReason);
+                if (auto* le = qobject_cast<QLineEdit*>(target)) {
+                    if (selStart >= 0 && selLen > 0) {
+                        le->setSelection(selStart, selLen);
+                    } else if (cursorPos >= 0) {
+                        le->setCursorPosition(qMin(cursorPos, le->text().length()));
+                    }
+                }
+            }
+        }
+
+        if (!scrollSnaps.isEmpty()) {
+            QPointer<QWidget> rootGuard(root);
+            QTimer::singleShot(0, this, [rootGuard, scrollSnaps]() {
+                if (rootGuard.isNull()) return;
+                auto areas = rootGuard->findChildren<QAbstractScrollArea*>();
+                int n = qMin(areas.size(), scrollSnaps.size());
+                for (int i = 0; i < n; ++i) {
+                    if (areas[i]->verticalScrollBar()) {
+                        areas[i]->verticalScrollBar()->setValue(scrollSnaps[i].v);
+                    }
+                    if (areas[i]->horizontalScrollBar()) {
+                        areas[i]->horizontalScrollBar()->setValue(scrollSnaps[i].h);
+                    }
+                }
+            });
+        }
     }
 
     void setShimMenu(ShimMenu* rootMenu) {

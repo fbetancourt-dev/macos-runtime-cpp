@@ -106,8 +106,9 @@ protected:
                 int(a.alpha() + (b.alpha() - a.alpha()) * t)
             );
         };
-        QColor fill = lerpC(inactiveColor_, baseColor_, activeMix_);
-        QColor bdr = lerpC(inactiveBorder_, borderColor_, activeMix_);
+        double mix = std::max(activeMix_, glyphOpacity_);
+        QColor fill = lerpC(inactiveColor_, baseColor_, mix);
+        QColor bdr = lerpC(inactiveBorder_, borderColor_, mix);
         if (isDown()) fill = fill.darker(115);
         else if (selfHovered_) fill = fill.lighter(108);
 

@@ -12,6 +12,7 @@
 #include <QDir>
 #include <QEvent>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
@@ -23,6 +24,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
+#include <QMessageBox>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMap>
@@ -327,7 +329,7 @@ private:
                 "QGroupBox { border: 1px solid rgba(0,0,0,0.12); border-radius: 10px; margin-top: 14px; padding-top: 10px; color: #6e6e73; font-size: 11px; font-weight: 600; }"
                 "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; }"
                 "QTabWidget::tab-bar { alignment: center; }"
-                "QTabWidget::pane { background: rgba(255,255,255,0.55); border: 1px solid rgba(0,0,0,0.09); border-radius: 10px; padding: 6px; margin-top: 4px; }"
+                "QTabWidget::pane { background: rgba(255,255,255,0.55); border: 1px solid rgba(0,0,0,0.09); border-radius: 10px; padding: 10px; margin-top: 4px; }"
                 "QTabWidget > QStackedWidget { background: transparent; }"
                 "QTabBar::tab { background: transparent; color: #6e6e73; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
                 "QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.08); font-weight: 600; }"
@@ -420,7 +422,7 @@ private:
             vl->setSpacing(6);
             for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
-                if (kw->property("macCenter").toBool() && !kw->inherits("MacSegmentedControl")) {
+                if (kw->property("macCenter").toBool() && !kw->inherits("MacSegmentedControl") && !kw->inherits("MacPopUpButton")) {
                     vl->addWidget(kw, 0, Qt::AlignHCenter);
                 } else {
                     vl->addWidget(kw);
@@ -496,6 +498,20 @@ private:
                         b->setEnabled(true);
                         rep->deleteLater();
                     });
+                } else if (bLow.contains("popover")) {
+                    auto* pop = new QLabel("NSPopover Inspector\nLive macOS Popover Overlay", this, Qt::Popup);
+                    pop->setStyleSheet(dark_
+                        ? "background:#2a2a2d; color:#f5f5f7; border:1px solid #48484c; border-radius:8px; padding:10px 14px; font-size:12px;"
+                        : "background:#ffffff; color:#1d1d1f; border:1px solid #d2d2d7; border-radius:8px; padding:10px 14px; font-size:12px;");
+                    pop->move(b->mapToGlobal(QPoint(0, b->height() + 6)));
+                    pop->show();
+                } else if (bLow.contains("sheet")) {
+                    QMessageBox::information(this, "NSSheet", "Presented macOS Sheet (AppKit / SwiftUI .sheet).");
+                } else if (bLow.contains("choose binary") || bLow.contains("open panel")) {
+                    const QString picked = QFileDialog::getOpenFileName(this, "NSOpenPanel — Choose Binary", QDir::homePath());
+                    if (!picked.isEmpty()) emitLog(QString("NSOpenPanel selected -> '%1'").arg(picked));
+                } else if (bLow.contains("check for updates")) {
+                    QMessageBox::information(this, "Sparkle Updater", "You're up to date!\nmacOS Runtime Emulator is at the latest version.");
                 }
             });
             return b;
@@ -526,8 +542,8 @@ private:
             }
             if (opts.isEmpty()) opts << "Option 1" << "Option 2" << "macOS 27 (Golden Gate)";
             cb->addItems(opts);
-            cb->setSizeAdjustPolicy(QComboBox::AdjustToContents);
             if (!isCombo) {
+                cb->setSizeAdjustPolicy(QComboBox::AdjustToContents);
                 cb->setMaximumWidth(320);
                 cb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
                 cb->setProperty("macCenter", true);
@@ -923,7 +939,8 @@ private:
             return tf;
         }
         if (cls == "NSImageView") {
-            if (txt == "NSApplicationIcon" || txt == "prism.fill") {
+            const QString symCheck = txt.startsWith("sf:") ? txt.mid(3) : txt;
+            if (symCheck == "NSApplicationIcon" || symCheck == "prism.fill") {
                 auto* iconLbl = new QLabel();
                 iconLbl->setAlignment(Qt::AlignCenter);
                 iconLbl->setFixedSize(64, 64);
@@ -1012,11 +1029,14 @@ private:
                 if (kc.contains("SplitView") || kc == "NSTableView" || kc == "NSTextView" || kc == "NSScrollView" || kc == "NSTabView") {
                     hasExp = true;
                 }
+            }
+            if (!hasExp) vl->addStretch(1);
+            for (const QJsonValue& kv : kids) {
                 QWidget* kw = buildWidget(kv.toObject());
                 if (kw->property("macCenter").toBool()) vl->addWidget(kw, 0, Qt::AlignHCenter);
                 else vl->addWidget(kw);
             }
-            if (!hasExp) vl->setAlignment(Qt::AlignVCenter);
+            if (!hasExp) vl->addStretch(1);
         }
         return box;
     }
@@ -1082,6 +1102,9 @@ int main(int argc, char* argv[]) {
     if (!outPng.isEmpty()) {
         win->show();
         app.processEvents();
+        QSize sh = win->sizeHint();
+        win->resize(std::max(win->width(), sh.width() + 6), std::max(win->height(), sh.height() + 6));
+        app.processEvents();
         bool ok = win->grab().save(outPng);
         win->close();
         win->deleteLater();
@@ -1090,6 +1113,9 @@ int main(int argc, char* argv[]) {
 
     if (console) console->show();
     win->show();
+    app.processEvents();
+    QSize sh = win->sizeHint();
+    win->resize(std::max(win->width(), sh.width() + 6), std::max(win->height(), sh.height() + 6));
     win->raise();
     win->activateWindow();
     return app.exec();

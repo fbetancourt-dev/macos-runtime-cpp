@@ -21,6 +21,7 @@ MacAppHandle mac_app_init(int argc, char** argv);
 int mac_app_run(MacAppHandle app);
 void mac_app_quit(MacAppHandle app);
 void mac_app_set_main_menu(MacAppHandle app, MacMenuHandle menu);
+void mac_app_set_idle_tick(MacAppHandle app, MacCallback cb, void* user_data);
 
 /* Menu construction (AppKit NSMenu -> Global Top Bar via DBus / QMenuBar fallback) */
 MacMenuHandle mac_menu_create(const char* title);
@@ -89,6 +90,9 @@ MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, 
 MacViewHandle mac_textview_create(const char* initial_text, const char* placeholder);
 MacViewHandle mac_pathcontrol_create(const char* path, int dark);
 MacViewHandle mac_levelindicator_create(int value, int max_val, int dark);
+MacViewHandle mac_chart_create(const char** labels, const double* values, int count, int dark);
+MacViewHandle mac_markdown_create(const char* md, int dark);
+MacViewHandle mac_lottie_create(const char* anim_name, int dark);
 
 #ifdef __cplusplus
 }

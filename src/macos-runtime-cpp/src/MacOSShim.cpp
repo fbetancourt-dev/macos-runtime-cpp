@@ -696,6 +696,17 @@ void mac_app_set_main_menu(MacAppHandle app, MacMenuHandle menu) {
     }
 }
 
+void mac_app_set_idle_tick(MacAppHandle app, MacCallback cb, void* user_data) {
+    auto* sa = static_cast<ShimApp*>(app);
+    if (!sa || !sa->qapp || !cb) return;
+    auto* timer = new QTimer(sa->qapp.get());
+    timer->setInterval(16);
+    QObject::connect(timer, &QTimer::timeout, sa->qapp.get(), [cb, user_data]() {
+        cb(user_data);
+    });
+    timer->start();
+}
+
 MacMenuHandle mac_menu_create(const char* title) {
     auto* sm = new ShimMenu();
     sm->title = title ? QString::fromUtf8(title) : QString("Menu");
@@ -1222,6 +1233,34 @@ MacViewHandle mac_pathcontrol_create(const char* path, int dark) {
 
 MacViewHandle mac_levelindicator_create(int value, int max_val, int dark) {
     return static_cast<MacViewHandle>(new MacLevelIndicator(value, max_val, dark != 0));
+}
+
+MacViewHandle mac_chart_create(const char** labels, const double* values, int count, int dark) {
+    QVector<QPair<QString, double>> pts;
+    for (int i = 0; i < count; ++i) {
+        QString l = (labels && labels[i]) ? QString::fromUtf8(labels[i]) : QString::number(i);
+        double v = values ? values[i] : 0.0;
+        pts.append({l, v});
+    }
+    auto* ch = new MacChartView(pts, dark != 0);
+    ch->setMinimumSize(360, 160);
+    return static_cast<MacViewHandle>(ch);
+}
+
+MacViewHandle mac_markdown_create(const char* md, int dark) {
+    auto* te = new QTextEdit();
+    te->setReadOnly(true);
+    te->setMarkdown(md ? QString::fromUtf8(md) : QString());
+    te->setMaximumHeight(110);
+    te->setStyleSheet(QString("background: transparent; border: none; color: %1; font-size: 13px;")
+                          .arg(dark ? "#e5e9f0" : "#1d1d1f"));
+    return static_cast<MacViewHandle>(te);
+}
+
+MacViewHandle mac_lottie_create(const char* anim_name, int dark) {
+    auto* lt = new MacLottieView(anim_name ? QString::fromUtf8(anim_name) : QString("pulse"), dark != 0);
+    lt->setFixedSize(110, 110);
+    return static_cast<MacViewHandle>(lt);
 }
 
 } // extern "C"

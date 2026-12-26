@@ -544,7 +544,6 @@ protected:
     }
 
     void mouseMoveEvent(QMouseEvent* e) override {
-        if (movingBySystem_) endSystemMoveSync();
         if (dragging_ && (e->buttons() & Qt::LeftButton)) {
             move(e->globalPosition().toPoint() - dragPos_);
             return;
@@ -560,7 +559,6 @@ protected:
     }
 
     void enterEvent(QEnterEvent* e) override {
-        if (movingBySystem_) endSystemMoveSync();
         QWidget::enterEvent(e);
     }
 

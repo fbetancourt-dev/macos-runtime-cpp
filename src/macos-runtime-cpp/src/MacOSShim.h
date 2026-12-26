@@ -36,6 +36,8 @@ void mac_window_set_title(MacWindowHandle win, const char* title);
 void mac_window_set_content(MacWindowHandle win, MacViewHandle root);
 void mac_window_set_menu(MacWindowHandle win, MacMenuHandle menu);
 void mac_window_show(MacWindowHandle win);
+void mac_window_activate(MacWindowHandle win);
+void mac_window_close(MacWindowHandle win);
 int mac_window_save_png(MacWindowHandle win, const char* png_path);
 void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int width, int height, MacCallback on_dismiss, void* user_data);
 void mac_window_dismiss_sheet(MacWindowHandle parent);

@@ -499,6 +499,7 @@ public:
 
     void setShimMenu(ShimMenu* rootMenu) {
         if (!rootMenu) return;
+        winMenu_ = rootMenu;
         if (menuBar_) {
             shellLayout_->removeWidget(menuBar_);
             menuBar_->deleteLater();
@@ -587,7 +588,7 @@ protected:
         dragClock_.restart();
         if (traffic_) traffic_->setWindowActive(true);
         applyFocusAndMaximizeStyle();
-        if (ShimMenu* mm = getActiveMainMenu()) {
+        if (ShimMenu* mm = winMenu_ ? winMenu_ : getActiveMainMenu()) {
             publishGlobalMenuDBus(title_, mm);
         }
         if (windowHandle() && windowHandle()->startSystemMove()) {
@@ -607,7 +608,7 @@ protected:
                 dragClock_.restart();
                 if (traffic_) traffic_->setWindowActive(true);
                 applyFocusAndMaximizeStyle();
-                if (ShimMenu* mm = getActiveMainMenu()) {
+                if (ShimMenu* mm = winMenu_ ? winMenu_ : getActiveMainMenu()) {
                     publishGlobalMenuDBus(title_, mm);
                 }
                 if (windowHandle() && windowHandle()->startSystemResize(edges)) return;
@@ -725,7 +726,7 @@ protected:
                 endSystemMoveSync(false);
                 if (traffic_) traffic_->setWindowActive(true);
                 applyFocusAndMaximizeStyle();
-                if (ShimMenu* mm = getActiveMainMenu()) {
+                if (ShimMenu* mm = winMenu_ ? winMenu_ : getActiveMainMenu()) {
                     publishGlobalMenuDBus(title_, mm);
                 }
             } else {
@@ -745,6 +746,9 @@ protected:
         QWidget::changeEvent(e);
     }
 
+public:
+    ShimMenu* windowMenu() const { return winMenu_; }
+
 private:
     QString title_;
     bool dark_ = false;
@@ -761,6 +765,7 @@ private:
     TrafficLightGroup* traffic_ = nullptr;
     QLabel* titleLbl_ = nullptr;
     QMenuBar* menuBar_ = nullptr;
+    ShimMenu* winMenu_ = nullptr;
     QWidget* contentHost_ = nullptr;
     QVBoxLayout* contentLayout_ = nullptr;
 };
@@ -972,6 +977,23 @@ void mac_window_set_menu(MacWindowHandle win, MacMenuHandle menu) {
 void mac_window_show(MacWindowHandle win) {
     auto* w = static_cast<ShimWindow*>(win);
     if (w) w->show();
+}
+
+void mac_window_activate(MacWindowHandle win) {
+    auto* w = static_cast<ShimWindow*>(win);
+    if (w) {
+        w->show();
+        w->raise();
+        w->activateWindow();
+        if (ShimMenu* mm = w->windowMenu() ? w->windowMenu() : getActiveMainMenu()) {
+            publishGlobalMenuDBus(w->windowTitle(), mm);
+        }
+    }
+}
+
+void mac_window_close(MacWindowHandle win) {
+    auto* w = static_cast<ShimWindow*>(win);
+    if (w) w->close();
 }
 
 int mac_window_save_png(MacWindowHandle win, const char* png_path) {

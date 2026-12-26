@@ -134,9 +134,13 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
 }
 
 struct ShimMenuItem {
+    quint64 id = 0;
     QString title;
     QString keyEquiv;
     bool separator = false;
+    bool enabled = true;
+    int toggleType = 0; // 0=none, 1=checkmark, 2=radio
+    bool toggleState = false;
     MacCallback cb = nullptr;
     void* userData = nullptr;
     struct ShimMenu* submenu = nullptr;
@@ -146,6 +150,16 @@ struct ShimMenu {
     QString title;
     std::vector<ShimMenuItem> items;
 };
+
+struct MenuActionEntry {
+    MacCallback cb = nullptr;
+    void* userData = nullptr;
+    bool enabled = true;
+};
+
+static quint64 g_nextMenuItemId = 1;
+static quint64 g_menuGeneration = 0;
+static QHash<quint64, MenuActionEntry> g_activeMenuActions;
 
 static QString formatMacShortcut(const QString& ke) {
     if (ke.isEmpty()) return QString();
@@ -158,22 +172,37 @@ static QString formatMacShortcut(const QString& ke) {
     return ke;
 }
 
-static QJsonArray serializeMenuItems(ShimMenu* sm) {
+static QJsonArray serializeMenuItems(ShimMenu* sm, bool parentEnabled = true) {
     QJsonArray arr;
     if (!sm) return arr;
     for (int i = 0; i < int(sm->items.size()); ++i) {
-        const auto& it = sm->items[i];
+        auto& it = sm->items[i];
+        if (it.id == 0) it.id = g_nextMenuItemId++;
         QJsonObject obj;
-        obj["id"] = i;
+        obj["id"] = qint64(it.id);
         if (it.separator) {
             obj["separator"] = true;
         } else if (it.submenu) {
+            bool effEnabled = parentEnabled && it.enabled;
             obj["title"] = it.submenu->title;
-            obj["items"] = serializeMenuItems(it.submenu);
+            obj["enabled"] = effEnabled;
+            obj["items"] = serializeMenuItems(it.submenu, effEnabled);
         } else {
+            bool effEnabled = parentEnabled && it.enabled && (it.cb != nullptr);
             obj["title"] = it.title;
+            obj["enabled"] = effEnabled;
+            if (it.toggleType == 1) {
+                obj["toggleType"] = "checkmark";
+                obj["toggleState"] = it.toggleState;
+                obj["checked"] = it.toggleState;
+            } else if (it.toggleType == 2) {
+                obj["toggleType"] = "radio";
+                obj["toggleState"] = it.toggleState;
+                obj["checked"] = it.toggleState;
+            }
             QString sc = formatMacShortcut(it.keyEquiv);
             if (!sc.isEmpty()) obj["shortcut"] = sc;
+            g_activeMenuActions.insert(it.id, MenuActionEntry{it.cb, it.userData, effEnabled});
         }
         arr.append(obj);
     }
@@ -214,6 +243,21 @@ public slots:
         qint64 targetPid = parts[0].toLongLong(&okPid);
         if (!okPid || targetPid != QCoreApplication::applicationPid()) return;
 
+        // New generation-scoped format: "pid:gen:itemId"
+        if (parts.size() == 3 && parts[1].startsWith('g')) {
+            bool okGen = false;
+            quint64 gen = parts[1].mid(1).toULongLong(&okGen);
+            bool okId = false;
+            quint64 itemId = parts[2].toULongLong(&okId);
+            if (!okGen || !okId || gen != g_menuGeneration) return;
+            auto entry = g_activeMenuActions.value(itemId);
+            if (entry.enabled && entry.cb) {
+                entry.cb(entry.userData);
+            }
+            return;
+        }
+
+        // Legacy index-path fallback
         ShimMenu* cur = menu_;
         for (int p = 1; p < parts.size(); ++p) {
             bool okIdx = false;
@@ -221,7 +265,7 @@ public slots:
             if (!okIdx || !cur || idx < 0 || idx >= int(cur->items.size())) return;
             const auto& it = cur->items[idx];
             if (p == parts.size() - 1) {
-                if (it.cb) it.cb(it.userData);
+                if (it.enabled && it.cb) it.cb(it.userData);
                 return;
             }
             cur = it.submenu;
@@ -245,10 +289,13 @@ static bool publishGlobalMenuDBus(const QString& appName, ShimMenu* menu) {
     } else {
         g_menuListener->setMenu(menu);
     }
+    g_activeMenuActions.clear();
+    ++g_menuGeneration;
     QJsonObject payload;
     payload["pid"] = QCoreApplication::applicationPid();
+    payload["gen"] = qint64(g_menuGeneration);
     payload["app"] = appName;
-    payload["menus"] = serializeMenuItems(menu);
+    payload["menus"] = serializeMenuItems(menu, true);
     iface.call(QDBus::NoBlock, "SetMenu", QString::fromUtf8(QJsonDocument(payload).toJson(QJsonDocument::Compact)));
     return true;
 }
@@ -846,15 +893,23 @@ MacMenuHandle mac_menu_create(const char* title) {
     return static_cast<MacMenuHandle>(sm);
 }
 
-void mac_menu_add_item(MacMenuHandle menu, const char* title, const char* key_equiv, MacCallback cb, void* user_data) {
+void mac_menu_add_item_ex(MacMenuHandle menu, const char* title, const char* key_equiv, int enabled, int toggle_type, int toggle_state, MacCallback cb, void* user_data) {
     auto* sm = static_cast<ShimMenu*>(menu);
     if (!sm) return;
     ShimMenuItem it;
+    it.id = g_nextMenuItemId++;
     it.title = title ? QString::fromUtf8(title) : QString();
     it.keyEquiv = key_equiv ? QString::fromUtf8(key_equiv) : QString();
+    it.enabled = (enabled != 0);
+    it.toggleType = toggle_type;
+    it.toggleState = (toggle_state != 0);
     it.cb = cb;
     it.userData = user_data;
     sm->items.push_back(std::move(it));
+}
+
+void mac_menu_add_item(MacMenuHandle menu, const char* title, const char* key_equiv, MacCallback cb, void* user_data) {
+    mac_menu_add_item_ex(menu, title, key_equiv, 1, 0, 0, cb, user_data);
 }
 
 void mac_menu_add_separator(MacMenuHandle menu) {
@@ -933,6 +988,7 @@ int mac_window_save_png(MacWindowHandle win, const char* png_path) {
 }
 
 static QHash<ShimWindow*, QPointer<QDialog>> g_activeSheets;
+static QHash<QDialog*, QMetaObject::Connection> g_sheetDismissConns;
 
 void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int width, int height, MacCallback on_dismiss, void* user_data) {
     auto* pw = static_cast<ShimWindow*>(parent);
@@ -943,11 +999,24 @@ void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int
         if (auto* lay = qobject_cast<QVBoxLayout*>(existing->layout())) {
             while (lay->count() > 0) {
                 QLayoutItem* it = lay->takeAt(0);
-                if (it->widget() && it->widget() != cw) it->widget()->deleteLater();
+                if (it->widget() && it->widget() != cw) {
+                    it->widget()->hide();
+                    it->widget()->deleteLater();
+                }
                 delete it;
             }
             lay->addWidget(cw);
         }
+        if (g_sheetDismissConns.contains(existing.data())) {
+            QObject::disconnect(g_sheetDismissConns.take(existing.data()));
+        }
+        auto conn = QObject::connect(existing.data(), &QDialog::finished, pw, [pw, dlgPtr = existing.data(), on_dismiss, user_data](int) {
+            g_activeSheets.remove(pw);
+            g_sheetDismissConns.remove(dlgPtr);
+            if (on_dismiss) on_dismiss(user_data);
+            if (dlgPtr) dlgPtr->deleteLater();
+        });
+        g_sheetDismissConns.insert(existing.data(), conn);
         return;
     }
 
@@ -966,10 +1035,13 @@ void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int
     lay->setContentsMargins(14, 14, 14, 14);
     lay->addWidget(cw);
 
-    QObject::connect(dlg, &QDialog::finished, pw, [pw, on_dismiss, user_data](int) {
+    auto conn = QObject::connect(dlg, &QDialog::finished, pw, [pw, dlg, on_dismiss, user_data](int) {
         g_activeSheets.remove(pw);
+        g_sheetDismissConns.remove(dlg);
         if (on_dismiss) on_dismiss(user_data);
+        dlg->deleteLater();
     });
+    g_sheetDismissConns.insert(dlg, conn);
 
     g_activeSheets.insert(pw, dlg);
     dlg->open();
@@ -981,6 +1053,18 @@ void mac_window_dismiss_sheet(MacWindowHandle parent) {
     if (auto dlg = g_activeSheets.take(pw); !dlg.isNull()) {
         dlg->close();
     }
+}
+
+void mac_view_bind_release(MacViewHandle view, MacCallback on_release, void* user_data) {
+    if (!on_release) return;
+    auto* w = static_cast<QWidget*>(view);
+    if (!w) {
+        on_release(user_data);
+        return;
+    }
+    QObject::connect(w, &QObject::destroyed, w, [on_release, user_data](QObject*) {
+        on_release(user_data);
+    });
 }
 
 MacViewHandle mac_view_create(void) {

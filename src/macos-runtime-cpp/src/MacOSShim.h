@@ -26,6 +26,7 @@ void mac_app_set_idle_tick(MacAppHandle app, MacCallback cb, void* user_data);
 /* Menu construction (AppKit NSMenu -> Global Top Bar via DBus / QMenuBar fallback) */
 MacMenuHandle mac_menu_create(const char* title);
 void mac_menu_add_item(MacMenuHandle menu, const char* title, const char* key_equiv, MacCallback cb, void* user_data);
+void mac_menu_add_item_ex(MacMenuHandle menu, const char* title, const char* key_equiv, int enabled, int toggle_type, int toggle_state, MacCallback cb, void* user_data);
 void mac_menu_add_separator(MacMenuHandle menu);
 void mac_menu_add_submenu(MacMenuHandle parent, MacMenuHandle child);
 
@@ -41,6 +42,7 @@ void mac_window_dismiss_sheet(MacWindowHandle parent);
 
 /* Containers & Layout */
 MacViewHandle mac_view_create(void);
+void mac_view_bind_release(MacViewHandle view, MacCallback on_release, void* user_data);
 void mac_view_add_subview(MacViewHandle parent, MacViewHandle child);
 void mac_view_set_frame(MacViewHandle view, int x, int y, int width, int height, int parent_height);
 void mac_view_set_frame_size(MacViewHandle view, int width, int height);

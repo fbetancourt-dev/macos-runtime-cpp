@@ -482,11 +482,12 @@ public:
 
 protected:
     Qt::Edges edgesAt(const QPointF& p) const {
-        const int m = 12;
+        const int m = 8;
+        const int mTop = 4;
         Qt::Edges e;
         if (p.x() <= m) e |= Qt::LeftEdge;
         else if (p.x() >= width() - m) e |= Qt::RightEdge;
-        if (p.y() <= m) e |= Qt::TopEdge;
+        if (p.y() <= mTop) e |= Qt::TopEdge;
         else if (p.y() >= height() - m) e |= Qt::BottomEdge;
         return e;
     }
@@ -567,7 +568,6 @@ protected:
 
     void mouseReleaseEvent(QMouseEvent* e) override {
         dragging_ = false;
-        if (movingBySystem_) endSystemMoveSync();
         QWidget::mouseReleaseEvent(e);
     }
 
@@ -588,7 +588,7 @@ protected:
         if (e->type() == QEvent::MouseButtonPress) {
             auto* me = static_cast<QMouseEvent*>(e);
             if (me->button() == Qt::LeftButton) {
-                if (me->position().y() <= 6) return false;
+                if (me->position().y() <= 4) return false;
                 tbarPressed_ = true;
                 pressGlobalPos_ = me->globalPosition().toPoint();
                 dragPos_ = pressGlobalPos_ - frameGeometry().topLeft();

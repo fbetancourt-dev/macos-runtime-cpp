@@ -484,9 +484,9 @@ protected:
     Qt::Edges edgesAt(const QPointF& p) const {
         if (isMaximized()) return Qt::Edges();
         const int pad = 10;
-        const int edgeReach = pad + 7;
-        const int topReach = pad + 5;
-        const int cornerSpan = pad + 18;
+        const int edgeReach = pad + 4;
+        const int topReach = pad + 3;
+        const int cornerSpan = pad + 11;
         Qt::Edges e;
         if (p.x() <= edgeReach) e |= Qt::LeftEdge;
         else if (p.x() >= width() - edgeReach) e |= Qt::RightEdge;

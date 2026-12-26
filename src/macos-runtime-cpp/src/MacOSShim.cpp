@@ -652,7 +652,7 @@ protected:
         if (e->type() == QEvent::ActivationChange) {
             bool active = isActiveWindow();
             if (active) {
-                endSystemMoveSync(true);
+                endSystemMoveSync(false);
                 if (traffic_) traffic_->setWindowActive(true);
                 applyFocusAndMaximizeStyle();
                 if (ShimMenu* mm = getActiveMainMenu()) {

@@ -30,6 +30,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QTest>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -1966,6 +1967,62 @@ void mac_canvas_fit(MacViewHandle canvas) {
 
 void mac_canvas_zoom(MacViewHandle canvas, double factor) {
     if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->zoomBy(factor);
+}
+
+int mac_test_click_button(MacWindowHandle win, const char* title) {
+    auto* w = static_cast<ShimWindow*>(win);
+    if (!w || !title) return 0;
+    QString target = QString::fromUtf8(title);
+    for (QPushButton* btn : w->findChildren<QPushButton*>()) {
+        if (btn->text() == target && btn->isEnabled()) {
+            QTest::mouseClick(btn, Qt::LeftButton);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int mac_test_set_text(MacWindowHandle win, const char* placeholder, const char* text) {
+    auto* w = static_cast<ShimWindow*>(win);
+    if (!w || !placeholder || !text) return 0;
+    QString ph = QString::fromUtf8(placeholder);
+    for (QLineEdit* le : w->findChildren<QLineEdit*>()) {
+        if (le->placeholderText() == ph) {
+            le->setFocus();
+            le->clear();
+            QTest::keyClicks(le, QString::fromUtf8(text));
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int mac_test_find_label(MacWindowHandle win, const char* text) {
+    auto* w = static_cast<ShimWindow*>(win);
+    if (!w || !text) return 0;
+    QString target = QString::fromUtf8(text);
+    for (QLabel* lbl : w->findChildren<QLabel*>()) {
+        if (lbl->text() == target || lbl->text().contains(target)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int mac_test_lineedit_has_focus(MacWindowHandle win, const char* placeholder) {
+    auto* w = static_cast<ShimWindow*>(win);
+    if (!w || !placeholder) return 0;
+    QString ph = QString::fromUtf8(placeholder);
+    for (QLineEdit* le : w->findChildren<QLineEdit*>()) {
+        if (le->placeholderText() == ph) {
+            return le->hasFocus() ? 1 : 0;
+        }
+    }
+    return 0;
+}
+
+void mac_test_wait_ms(int ms) {
+    QTest::qWait(ms > 0 ? ms : 10);
 }
 
 } // extern "C"

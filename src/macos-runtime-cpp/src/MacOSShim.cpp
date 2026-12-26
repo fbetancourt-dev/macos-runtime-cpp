@@ -482,13 +482,27 @@ public:
 
 protected:
     Qt::Edges edgesAt(const QPointF& p) const {
-        const int m = 8;
-        const int mTop = 4;
+        if (isMaximized()) return Qt::Edges();
+        const int pad = 10;
+        const int edgeReach = pad + 7;
+        const int topReach = pad + 5;
+        const int cornerSpan = pad + 18;
         Qt::Edges e;
-        if (p.x() <= m) e |= Qt::LeftEdge;
-        else if (p.x() >= width() - m) e |= Qt::RightEdge;
-        if (p.y() <= mTop) e |= Qt::TopEdge;
-        else if (p.y() >= height() - m) e |= Qt::BottomEdge;
+        if (p.x() <= edgeReach) e |= Qt::LeftEdge;
+        else if (p.x() >= width() - edgeReach) e |= Qt::RightEdge;
+        if (p.y() <= topReach) e |= Qt::TopEdge;
+        else if (p.y() >= height() - edgeReach) e |= Qt::BottomEdge;
+
+        bool nearLeft = (p.x() <= cornerSpan);
+        bool nearRight = (p.x() >= width() - cornerSpan);
+        bool nearTop = (p.y() <= cornerSpan);
+        bool nearBottom = (p.y() >= height() - cornerSpan);
+        if ((nearLeft || nearRight) && (nearTop || nearBottom)) {
+            if (nearLeft) e |= Qt::LeftEdge;
+            if (nearRight) e |= Qt::RightEdge;
+            if (nearTop) e |= Qt::TopEdge;
+            if (nearBottom) e |= Qt::BottomEdge;
+        }
         return e;
     }
 
@@ -585,10 +599,12 @@ protected:
     }
 
     bool eventFilter(QObject* obj, QEvent* e) override {
+        auto* srcW = qobject_cast<QWidget*>(obj);
         if (e->type() == QEvent::MouseButtonPress) {
             auto* me = static_cast<QMouseEvent*>(e);
             if (me->button() == Qt::LeftButton) {
-                if (me->position().y() <= 4) return false;
+                QPointF winPos = srcW ? QPointF(srcW->mapTo(this, me->position().toPoint())) : me->position();
+                if (edgesAt(winPos) != Qt::Edges()) return false;
                 tbarPressed_ = true;
                 pressGlobalPos_ = me->globalPosition().toPoint();
                 dragPos_ = pressGlobalPos_ - frameGeometry().topLeft();
@@ -606,6 +622,10 @@ protected:
             if (dragging_ && (me->buttons() & Qt::LeftButton)) {
                 move(me->globalPosition().toPoint() - dragPos_);
                 return true;
+            }
+            if (srcW) {
+                QPointF winPos(srcW->mapTo(this, me->position().toPoint()));
+                updateResizeCursor(edgesAt(winPos));
             }
         } else if (e->type() == QEvent::MouseButtonRelease) {
             tbarPressed_ = false;

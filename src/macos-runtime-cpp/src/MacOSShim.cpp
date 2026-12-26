@@ -520,6 +520,11 @@ protected:
     bool beginSystemMoveOrDrag(const QPoint& globalPos) {
         movingBySystem_ = true;
         dragClock_.restart();
+        if (traffic_) traffic_->setWindowActive(true);
+        applyFocusAndMaximizeStyle();
+        if (ShimMenu* mm = getActiveMainMenu()) {
+            publishGlobalMenuDBus(title_, mm);
+        }
         if (windowHandle() && windowHandle()->startSystemMove()) {
             return true;
         }

@@ -40,6 +40,12 @@ int mac_window_save_png(MacWindowHandle win, const char* png_path);
 void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int width, int height, MacCallback on_dismiss, void* user_data);
 void mac_window_dismiss_sheet(MacWindowHandle parent);
 
+/* Native Modal Panels & Alerts (QFileDialog / QMessageBox) */
+int mac_open_panel_run(MacWindowHandle parent, const char* title, int can_choose_files, int can_choose_dirs, int allow_multiple, char* out_buf, int buf_len);
+int mac_save_panel_run(MacWindowHandle parent, const char* title, const char* default_name, char* out_buf, int buf_len);
+/* style: 0=warning, 1=informational, 2=critical; returns 1000/1001/1002 */
+int mac_alert_run(MacWindowHandle parent, const char* title, const char* info, int style, const char* btn1, const char* btn2, const char* btn3);
+
 /* Containers & Layout */
 MacViewHandle mac_view_create(void);
 void mac_view_bind_release(MacViewHandle view, MacCallback on_release, void* user_data);

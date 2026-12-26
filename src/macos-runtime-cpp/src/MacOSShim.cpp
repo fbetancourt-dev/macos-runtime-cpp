@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QDoubleSpinBox>
 #include <QElapsedTimer>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QFrame>
 #include <QGraphicsDropShadowEffect>
@@ -28,6 +29,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
@@ -1053,6 +1055,64 @@ void mac_window_dismiss_sheet(MacWindowHandle parent) {
     if (auto dlg = g_activeSheets.take(pw); !dlg.isNull()) {
         dlg->close();
     }
+}
+
+int mac_open_panel_run(MacWindowHandle parent, const char* title, int can_choose_files, int can_choose_dirs, int allow_multiple, char* out_buf, int buf_len) {
+    auto* pw = static_cast<ShimWindow*>(parent);
+    QString t = title ? QString::fromUtf8(title) : QString("Open");
+    QString chosen;
+    if (can_choose_dirs && !can_choose_files) {
+        chosen = QFileDialog::getExistingDirectory(pw, t);
+    } else if (allow_multiple) {
+        QStringList list = QFileDialog::getOpenFileNames(pw, t);
+        chosen = list.join("\n");
+    } else {
+        chosen = QFileDialog::getOpenFileName(pw, t);
+    }
+    if (chosen.isEmpty()) return 0; // NSModalResponseCancel
+    if (out_buf && buf_len > 0) {
+        QByteArray utf8 = chosen.toUtf8();
+        int copyLen = std::min(int(utf8.size()), buf_len - 1);
+        memcpy(out_buf, utf8.constData(), copyLen);
+        out_buf[copyLen] = '\0';
+    }
+    return 1; // NSModalResponseOK
+}
+
+int mac_save_panel_run(MacWindowHandle parent, const char* title, const char* default_name, char* out_buf, int buf_len) {
+    auto* pw = static_cast<ShimWindow*>(parent);
+    QString t = title ? QString::fromUtf8(title) : QString("Save");
+    QString def = default_name ? QString::fromUtf8(default_name) : QString();
+    QString chosen = QFileDialog::getSaveFileName(pw, t, def);
+    if (chosen.isEmpty()) return 0;
+    if (out_buf && buf_len > 0) {
+        QByteArray utf8 = chosen.toUtf8();
+        int copyLen = std::min(int(utf8.size()), buf_len - 1);
+        memcpy(out_buf, utf8.constData(), copyLen);
+        out_buf[copyLen] = '\0';
+    }
+    return 1;
+}
+
+int mac_alert_run(MacWindowHandle parent, const char* title, const char* info, int style, const char* btn1, const char* btn2, const char* btn3) {
+    auto* pw = static_cast<ShimWindow*>(parent);
+    QMessageBox box(pw);
+    box.setWindowTitle(title ? QString::fromUtf8(title) : QString("Alert"));
+    box.setText(title ? QString::fromUtf8(title) : QString());
+    if (info) box.setInformativeText(QString::fromUtf8(info));
+    if (style == 2) box.setIcon(QMessageBox::Critical);
+    else if (style == 1) box.setIcon(QMessageBox::Information);
+    else box.setIcon(QMessageBox::Warning);
+
+    QPushButton* b1 = box.addButton(btn1 && btn1[0] ? QString::fromUtf8(btn1) : QString("OK"), QMessageBox::AcceptRole);
+    QPushButton* b2 = (btn2 && btn2[0]) ? box.addButton(QString::fromUtf8(btn2), QMessageBox::RejectRole) : nullptr;
+    QPushButton* b3 = (btn3 && btn3[0]) ? box.addButton(QString::fromUtf8(btn3), QMessageBox::DestructiveRole) : nullptr;
+    box.setDefaultButton(b1);
+    box.exec();
+    QAbstractButton* clicked = box.clickedButton();
+    if (clicked == b2) return 1001; // NSAlertSecondButtonReturn
+    if (clicked == b3) return 1002; // NSAlertThirdButtonReturn
+    return 1000; // NSAlertFirstButtonReturn
 }
 
 void mac_view_bind_release(MacViewHandle view, MacCallback on_release, void* user_data) {

@@ -538,7 +538,15 @@ protected:
         if (e->button() == Qt::LeftButton) {
             Qt::Edges edges = edgesAt(e->position());
             if (edges != Qt::Edges()) {
+                movingBySystem_ = true;
+                dragClock_.restart();
+                if (traffic_) traffic_->setWindowActive(true);
+                applyFocusAndMaximizeStyle();
+                if (ShimMenu* mm = getActiveMainMenu()) {
+                    publishGlobalMenuDBus(title_, mm);
+                }
                 if (windowHandle() && windowHandle()->startSystemResize(edges)) return;
+                movingBySystem_ = false;
             }
             if (e->position().y() <= 48) {
                 beginSystemMoveOrDrag(e->globalPosition().toPoint());

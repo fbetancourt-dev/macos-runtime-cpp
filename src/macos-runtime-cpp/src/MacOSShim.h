@@ -38,12 +38,16 @@ void mac_window_set_menu(MacWindowHandle win, MacMenuHandle menu);
 void mac_window_show(MacWindowHandle win);
 void mac_window_activate(MacWindowHandle win);
 void mac_window_close(MacWindowHandle win);
+int mac_window_is_alive(MacWindowHandle win);
 int mac_window_save_png(MacWindowHandle win, const char* png_path);
 void mac_window_present_sheet(MacWindowHandle parent, MacViewHandle content, int width, int height, MacCallback on_dismiss, void* user_data);
 void mac_window_dismiss_sheet(MacWindowHandle parent);
+void mac_window_present_popover(MacWindowHandle parent, MacViewHandle content, int width, int height, MacCallback on_dismiss, void* user_data);
+void mac_window_dismiss_popover(MacWindowHandle parent);
 
 /* Native Modal Panels & Alerts (QFileDialog / QMessageBox) */
 int mac_open_panel_run(MacWindowHandle parent, const char* title, int can_choose_files, int can_choose_dirs, int allow_multiple, char* out_buf, int buf_len);
+int mac_open_panel_run_filtered(MacWindowHandle parent, const char* title, const char* filter_spec, int can_choose_files, int can_choose_dirs, int allow_multiple, char* out_buf, int buf_len);
 int mac_save_panel_run(MacWindowHandle parent, const char* title, const char* default_name, char* out_buf, int buf_len);
 /* style: 0=warning, 1=informational, 2=critical; returns 1000/1001/1002 */
 int mac_alert_run(MacWindowHandle parent, const char* title, const char* info, int style, const char* btn1, const char* btn2, const char* btn3);
@@ -54,6 +58,7 @@ void mac_view_bind_release(MacViewHandle view, MacCallback on_release, void* use
 void mac_view_add_subview(MacViewHandle parent, MacViewHandle child);
 void mac_view_set_frame(MacViewHandle view, int x, int y, int width, int height, int parent_height);
 void mac_view_set_frame_size(MacViewHandle view, int width, int height);
+void mac_view_set_full_width(MacViewHandle view, int full_width);
 
 MacViewHandle mac_splitview_create(int vertical);
 void mac_splitview_add_pane(MacViewHandle split, MacViewHandle pane, int stretch);
@@ -92,6 +97,10 @@ MacViewHandle mac_stepper_create_step(double min_val, double max_val, double val
 MacViewHandle mac_progress_create(double value, int indeterminate);
 MacViewHandle mac_datepicker_create(void);
 MacViewHandle mac_colorwell_create(const char* hex_color, MacTextCallback cb, void* user_data);
+MacViewHandle mac_colorwell_create_ex(const char* hex_color, int supports_opacity, int expanded_style, MacTextCallback cb, void* user_data);
+void mac_colorwell_set_key(MacViewHandle well, int key);
+void mac_colorwell_set_key_str(MacViewHandle well, const char* key);
+MacViewHandle mac_color_view_create(const char* hex_color);
 
 MacViewHandle mac_outline_create(const char** items, int count, MacIndexCallback cb, void* user_data);
 MacViewHandle mac_outline_add_item(MacViewHandle outline, const char* text);
@@ -132,6 +141,7 @@ int mac_test_click_button(MacWindowHandle win, const char* title);
 int mac_test_set_text(MacWindowHandle win, const char* placeholder, const char* text);
 int mac_test_find_label(MacWindowHandle win, const char* text);
 int mac_test_lineedit_has_focus(MacWindowHandle win, const char* placeholder);
+int mac_test_set_colorwell(MacWindowHandle win, const char* hex_color);
 void mac_test_wait_ms(int ms);
 
 #ifdef __cplusplus

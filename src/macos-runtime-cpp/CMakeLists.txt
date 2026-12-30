@@ -5,7 +5,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus Test)
+option(BUILD_TESTING "Build MacOSShimQtTest helper library" ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus)
 
 add_library(MacOSShimQt SHARED
     src/MacOSShim.cpp
@@ -14,7 +16,17 @@ add_library(MacOSShimQt SHARED
 
 target_include_directories(MacOSShimQt PUBLIC src)
 target_compile_options(MacOSShimQt PRIVATE -g -O1)
-target_link_libraries(MacOSShimQt PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::DBus Qt6::Test)
+target_link_libraries(MacOSShimQt PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::DBus)
+
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_library(MacOSShimQtTest SHARED
+        src/MacOSShimTest.cpp
+    )
+    target_include_directories(MacOSShimQtTest PUBLIC src)
+    target_compile_options(MacOSShimQtTest PRIVATE -g -O1)
+    target_link_libraries(MacOSShimQtTest PRIVATE MacOSShimQt Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Test)
+endif()
 
 add_executable(macos-runtime-cpp
     src/main.cpp
@@ -27,4 +39,4 @@ target_link_libraries(macos-runtime-cpp PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets 
 
 install(TARGETS macos-runtime-cpp RUNTIME DESTINATION bin)
 install(TARGETS MacOSShimQt LIBRARY DESTINATION lib)
-install(FILES src/MacOSShim.h src/module.modulemap DESTINATION include/MacOSShimC)
+install(FILES src/MacOSShim.h src/MacOSShimTest.h src/module.modulemap DESTINATION include/MacOSShimC)

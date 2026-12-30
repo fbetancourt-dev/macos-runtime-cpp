@@ -26,11 +26,15 @@
 #include <QPalette>
 #include <QPen>
 #include <QPixmap>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStyle>
+#include <QStyleFactory>
+#include <QStyleOptionComplex>
+#include <QStyleOptionSlider>
 #include <QStyleOptionSpinBox>
 #include <QTextCharFormat>
 #include <QTimer>
@@ -111,10 +115,11 @@ protected:
         QColor fill = lerpC(inactiveColor_, baseColor_, mix);
         QColor bdr = lerpC(inactiveBorder_, borderColor_, mix);
         if (isDown()) fill = fill.darker(115);
-        else if (selfHovered_) fill = fill.lighter(108);
+        else if (hoverT_ > 0.01) fill = lerpC(fill, fill.lighter(112), hoverT_);
 
+        // Keep radius constant on hover so leaving to the gray titlebar margin never causes circle jitter
         double cx = width() / 2.0, cy = height() / 2.0;
-        double rad = 5.5 + hoverT_ * 1.15;
+        double rad = isDown() ? 5.6 : 6.0;
         p.setPen(QPen(bdr, 0.85));
         p.setBrush(fill);
         p.drawEllipse(QPointF(cx, cy), rad, rad);
@@ -174,10 +179,6 @@ public:
         btnClose_->installEventFilter(this);
         btnMin_->installEventFilter(this);
         btnMax_->installEventFilter(this);
-        if (parent) {
-            parent->setAttribute(Qt::WA_Hover, true);
-            parent->installEventFilter(this);
-        }
 
         connect(btnClose_, &QPushButton::clicked, targetWindow, &QWidget::close);
         connect(btnMin_, &QPushButton::clicked, targetWindow, &QWidget::showMinimized);
@@ -216,15 +217,7 @@ public:
     }
 
 protected:
-    void syncButtonHover() {
-        QPoint gp = QCursor::pos();
-        btnClose_->setHoveredState(btnClose_->rect().contains(btnClose_->mapFromGlobal(gp)));
-        btnMin_->setHoveredState(btnMin_->rect().contains(btnMin_->mapFromGlobal(gp)));
-        btnMax_->setHoveredState(btnMax_->rect().contains(btnMax_->mapFromGlobal(gp)));
-    }
-
     void setGroupHovered(bool inside) {
-        syncButtonHover();
         if (inside == groupHovered_) return;
         groupHovered_ = inside;
         glyphAnim_->stop();
@@ -234,17 +227,12 @@ protected:
     }
 
     bool eventFilter(QObject* obj, QEvent* e) override {
-        if (obj == parentWidget()) {
-            if (e->type() == QEvent::HoverMove || e->type() == QEvent::MouseMove || e->type() == QEvent::HoverLeave || e->type() == QEvent::Leave) {
-                setGroupHovered(rect().contains(mapFromGlobal(QCursor::pos())));
-            }
-            return QWidget::eventFilter(obj, e);
-        }
         if (obj == btnClose_ || obj == btnMin_ || obj == btnMax_) {
-            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverMove) {
+            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter) {
                 setGroupHovered(true);
             } else if (e->type() == QEvent::Leave || e->type() == QEvent::HoverLeave) {
-                setGroupHovered(rect().contains(mapFromGlobal(QCursor::pos())));
+                QPoint gp = QCursor::pos();
+                setGroupHovered(rect().contains(mapFromGlobal(gp)));
             }
         }
         return QWidget::eventFilter(obj, e);
@@ -255,7 +243,7 @@ protected:
         QWidget::enterEvent(e);
     }
     void leaveEvent(QEvent* e) override {
-        setGroupHovered(rect().contains(mapFromGlobal(QCursor::pos())));
+        setGroupHovered(false);
         QWidget::leaveEvent(e);
     }
 
@@ -292,6 +280,11 @@ public:
         });
     }
     void setDarkMode(bool dark) { dark_ = dark; update(); }
+    void setWindowActive(bool active) {
+        if (windowActive_ == active) return;
+        windowActive_ = active;
+        update();
+    }
 
 protected:
     QSize sizeHint() const override { return QSize(text().isEmpty() ? 40 : 180, 24); }
@@ -302,7 +295,9 @@ protected:
         p.setRenderHint(QPainter::Antialiasing, true);
         double tw = 36.0, th = 20.0, ty = (height() - th) / 2.0;
         QColor offFill = dark_ ? QColor(255, 255, 255, 48) : QColor(0, 0, 0, 42);
-        QColor onFill(dark_ ? "#0a84ff" : "#007aff");
+        QColor onFill = windowActive_
+            ? QColor(dark_ ? "#0a84ff" : "#007aff")
+            : QColor(dark_ ? "#636366" : "#aeaeb2");
         QColor fill(
             int(offFill.red() + (onFill.red() - offFill.red()) * knobT_),
             int(offFill.green() + (onFill.green() - offFill.green()) * knobT_),
@@ -328,7 +323,7 @@ protected:
     }
 
 private:
-    bool dark_ = false, hovered_ = false;
+    bool dark_ = false, hovered_ = false, windowActive_ = true;
     double knobT_ = 0.0;
     QVariantAnimation* anim_;
 };
@@ -610,48 +605,173 @@ private:
     QColor fill_, div_, glyph_;
 };
 
+class MacOverlayScrollStyle : public QProxyStyle {
+    Q_OBJECT
+public:
+    explicit MacOverlayScrollStyle(QObject* parent = nullptr)
+        : QProxyStyle(QStyleFactory::create("Fusion")) {
+        setParent(parent);
+    }
+
+    int styleHint(StyleHint hint, const QStyleOption* option = nullptr,
+                  const QWidget* widget = nullptr, QStyleHintReturn* returnData = nullptr) const override {
+        if (hint == SH_ScrollBar_Transient) return 1;
+        return QProxyStyle::styleHint(hint, option, widget, returnData);
+    }
+
+    int pixelMetric(PixelMetric metric, const QStyleOption* option = nullptr,
+                    const QWidget* widget = nullptr) const override {
+        if (metric == PM_ScrollBarExtent) return 14;
+        if (metric == PM_ScrollView_ScrollBarOverlap) return 14;
+        if (metric == PM_ScrollBarSliderMin) return 26;
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+
+    void drawComplexControl(ComplexControl control, const QStyleOptionComplex* option,
+                            QPainter* painter, const QWidget* widget = nullptr) const override {
+        if (control != CC_ScrollBar) {
+            QProxyStyle::drawComplexControl(control, option, painter, widget);
+            return;
+        }
+        const auto* sb = qstyleoption_cast<const QStyleOptionSlider*>(option);
+        if (!sb) return;
+        bool dark = false;
+        if (widget && widget->window() && widget->window()->property("macDark").isValid()) {
+            dark = widget->window()->property("macDark").toBool();
+        } else if (widget) {
+            dark = widget->palette().color(QPalette::Window).lightness() < 128;
+        }
+        bool horiz = (sb->orientation == Qt::Horizontal);
+        bool hovered = (sb->state & State_MouseOver) || (sb->activeSubControls & SC_ScrollBarSlider);
+        bool pressed = (sb->state & State_Sunken);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+
+        if (hovered || pressed) {
+            QRectF trackR = sb->rect;
+            QColor trackCol = dark ? QColor(255, 255, 255, 16) : QColor(255, 255, 255, 140);
+            QColor bdrCol = dark ? QColor(255, 255, 255, 22) : QColor(0, 0, 0, 18);
+            painter->setBrush(trackCol);
+            painter->setPen(QPen(bdrCol, 0.75));
+            painter->drawRect(trackR);
+        }
+
+        QRect sliderRect = subControlRect(CC_ScrollBar, sb, SC_ScrollBarSlider, widget);
+        if (sliderRect.isValid() && !sliderRect.isEmpty()) {
+            double thickness = (hovered || pressed) ? 9.5 : 6.5;
+            QRectF pill = sliderRect;
+            if (horiz) {
+                double cy = pill.bottom() - thickness / 2.0 - 2.0;
+                pill = QRectF(pill.left() + 2.0, cy - thickness / 2.0,
+                              std::max(24.0, pill.width() - 4.0), thickness);
+            } else {
+                double cx = pill.right() - thickness / 2.0 - 2.0;
+                pill = QRectF(cx - thickness / 2.0, pill.top() + 2.0,
+                              thickness, std::max(24.0, pill.height() - 4.0));
+            }
+            int baseAlpha = dark ? (pressed ? 175 : (hovered ? 140 : 68))
+                                 : (pressed ? 160 : (hovered ? 128 : 58));
+            double fade = 1.0;
+            if (widget && widget->property("macScrollAlpha").isValid()) {
+                fade = widget->property("macScrollAlpha").toDouble();
+            }
+            if (hovered || pressed) fade = 1.0;
+            int alpha = int(std::round(baseAlpha * std::clamp(fade, 0.0, 1.0)));
+            if (alpha > 1) {
+                QColor knobCol = dark ? QColor(255, 255, 255, alpha) : QColor(0, 0, 0, alpha);
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(knobCol);
+                double rad = thickness / 2.0;
+                painter->drawRoundedRect(pill, rad, rad);
+            }
+        }
+        painter->restore();
+    }
+};
+
 class OverlayScrollWatcher : public QObject {
     Q_OBJECT
 public:
     explicit OverlayScrollWatcher(QAbstractScrollArea* area) : QObject(area), area_(area) {
-        timer_ = new QTimer(this);
-        timer_->setSingleShot(true);
-        connect(timer_, &QTimer::timeout, this, &OverlayScrollWatcher::hideBars);
+        if (!area_) return;
+        style_ = new MacOverlayScrollStyle(area_);
+        area_->setStyle(style_);
+        for (QScrollBar* sb : {area_->verticalScrollBar(), area_->horizontalScrollBar()}) {
+            if (!sb) continue;
+            sb->setStyle(style_);
+            sb->setAttribute(Qt::WA_OpaquePaintEvent, false);
+            sb->setProperty("macScrollAlpha", 0.0);
+            sb->installEventFilter(this);
+            connect(sb, &QScrollBar::valueChanged, this, &OverlayScrollWatcher::reveal);
+        }
         area_->installEventFilter(this);
-        area_->viewport()->installEventFilter(this);
-        area_->verticalScrollBar()->installEventFilter(this);
-        area_->horizontalScrollBar()->installEventFilter(this);
-        connect(area_->verticalScrollBar(), &QScrollBar::valueChanged, this, &OverlayScrollWatcher::reveal);
-        connect(area_->horizontalScrollBar(), &QScrollBar::valueChanged, this, &OverlayScrollWatcher::reveal);
-        hideBars();
+        if (area_->viewport()) area_->viewport()->installEventFilter(this);
+
+        idleTimer_ = new QTimer(this);
+        idleTimer_->setSingleShot(true);
+        connect(idleTimer_, &QTimer::timeout, this, &OverlayScrollWatcher::fadeOut);
+
+        fadeAnim_ = new QVariantAnimation(this);
+        fadeAnim_->setDuration(240);
+        fadeAnim_->setEasingCurve(QEasingCurve::OutCubic);
+        connect(fadeAnim_, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
+            alpha_ = v.toDouble();
+            if (!area_) return;
+            for (QScrollBar* sb : {area_->verticalScrollBar(), area_->horizontalScrollBar()}) {
+                if (sb) {
+                    sb->setProperty("macScrollAlpha", alpha_);
+                    sb->update();
+                }
+            }
+        });
     }
+
     bool eventFilter(QObject* obj, QEvent* ev) override {
         auto t = ev->type();
-        if (t == QEvent::Wheel || t == QEvent::MouseMove || t == QEvent::Enter) reveal();
-        else if (t == QEvent::Leave && (obj == area_ || obj == area_->viewport())) timer_->start(650);
+        if (t == QEvent::Wheel || t == QEvent::Enter || t == QEvent::HoverEnter) {
+            reveal();
+        } else if (t == QEvent::Leave && (obj == area_ || obj == area_->viewport())) {
+            idleTimer_->start(500);
+        }
         return QObject::eventFilter(obj, ev);
     }
+
 private slots:
-    void hideBars() {
+    void reveal() {
+        if (!area_) return;
+        fadeAnim_->stop();
+        alpha_ = 1.0;
+        for (QScrollBar* sb : {area_->verticalScrollBar(), area_->horizontalScrollBar()}) {
+            if (sb) {
+                sb->setProperty("macScrollAlpha", 1.0);
+                sb->update();
+            }
+        }
+        idleTimer_->start(850);
+    }
+
+    void fadeOut() {
+        if (!area_) return;
         auto* vsb = area_->verticalScrollBar();
         auto* hsb = area_->horizontalScrollBar();
-        if (vsb->underMouse() || hsb->underMouse() || vsb->isSliderDown() || hsb->isSliderDown()) {
-            timer_->start(800);
+        if ((vsb && (vsb->underMouse() || vsb->isSliderDown())) ||
+            (hsb && (hsb->underMouse() || hsb->isSliderDown()))) {
+            idleTimer_->start(500);
             return;
         }
-        vsb->setVisible(false);
-        hsb->setVisible(false);
+        fadeAnim_->stop();
+        fadeAnim_->setStartValue(alpha_);
+        fadeAnim_->setEndValue(0.0);
+        fadeAnim_->start();
     }
-    void reveal() {
-        auto* vsb = area_->verticalScrollBar();
-        auto* hsb = area_->horizontalScrollBar();
-        vsb->setVisible(vsb->maximum() > vsb->minimum());
-        hsb->setVisible(hsb->maximum() > hsb->minimum());
-        timer_->start(1000);
-    }
+
 private:
-    QAbstractScrollArea* area_;
-    QTimer* timer_;
+    QAbstractScrollArea* area_ = nullptr;
+    MacOverlayScrollStyle* style_ = nullptr;
+    QTimer* idleTimer_ = nullptr;
+    QVariantAnimation* fadeAnim_ = nullptr;
+    double alpha_ = 0.0;
 };
 
 class MacCalendar : public QCalendarWidget {

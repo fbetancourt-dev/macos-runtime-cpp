@@ -5,6 +5,7 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QCursor>
 #include <QDateTimeEdit>
 #include <QDialog>
 #include <QDBusConnection>
@@ -22,18 +23,21 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QInputDevice>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QNativeGestureEvent>
+#include <QPainterPath>
+#include <QToolBar>
+#include <QToolButton>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
-#include <QTest>
 #include <QPainter>
-#include <QPainterPath>
 #include <QPixmap>
 #include <QPointer>
 #include <QProgressBar>
@@ -62,10 +66,16 @@ static void syncAppWindowsActivation();
 
 namespace {
 
+static QPixmap renderSFSymbol(const QString& sym, int w, int h, bool dark);
+
 static QString buildAppKitStyleSheet(bool dark, bool active = true) {
     if (dark) {
-        QString selBg = active ? "#0a84ff" : "#3a3a3c";
+        QString selBg = active ? "#0a84ff" : "#464646";
         QString selFg = active ? "#ffffff" : "#d1d1d6";
+        QString accentBg = active ? "#0a84ff" : "#636366";
+        QString destBg = active ? "#ff453a" : "#636366";
+        QString destFg = active ? "#ffffff" : "#d1d1d6";
+        QString linkFg = active ? "#0a84ff" : "#8e8e93";
         QString tbarBg = active ? "rgba(255,255,255,0.035)" : "rgba(255,255,255,0.015)";
         QString shellBdr = active ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.09)";
         return QString(
@@ -80,8 +90,8 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
             "QPushButton:hover { background: rgba(255,255,255,0.18); border-color: #0a84ff; }"
             "QPushButton#primaryBtn { background-color: %3; border: 1px solid %3; color: %4; font-weight: 600; }"
             "QPushButton#primaryBtn:hover { background-color: #409cff; }"
-            "QPushButton#destructiveBtn { background-color: #ff453a; border: none; color: white; font-weight: 600; }"
-            "QPushButton#borderlessBtn { background: transparent; border: none; color: #0a84ff; font-weight: 500; padding: 5px 10px; }"
+            "QPushButton#destructiveBtn { background-color: %6; border: none; color: %7; font-weight: 600; }"
+            "QPushButton#borderlessBtn { background: transparent; border: none; color: %8; font-weight: 500; padding: 5px 10px; }"
             "QPushButton:disabled { color: #7a808c; background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.08); }"
             "QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 5px 10px; color: #f0f3f8; font-size: 12px; }"
             "QComboBox#macPopupButton { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 3px 26px 3px 9px; color: #f5f5f7; font-size: 12px; }"
@@ -93,18 +103,22 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
             "QTabBar::tab { background: transparent; color: #9ea8ba; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
             "QTabBar::tab:selected { background: rgba(255,255,255,0.16); color: #f5f7fa; font-weight: 600; }"
             "QProgressBar { background: rgba(255,255,255,0.14); border: none; border-radius: 3px; min-height: 6px; max-height: 6px; }"
-            "QProgressBar::chunk { background: #0a84ff; border-radius: 3px; }"
+            "QProgressBar::chunk { background: %5; border-radius: 3px; }"
             "QSlider::groove:horizontal { background: rgba(255,255,255,0.16); height: 4px; border-radius: 2px; }"
-            "QSlider::sub-page:horizontal { background: #0a84ff; height: 4px; border-radius: 2px; }"
+            "QSlider::sub-page:horizontal { background: %5; height: 4px; border-radius: 2px; }"
             "QSlider::handle:horizontal { background: #ffffff; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
             "QHeaderView::section { background: rgba(255,255,255,0.04); color: #9ea8ba; border: none; border-right: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
             "QTableWidget { background: transparent; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: #e5e9f0; font-size: 12px; alternate-background-color: rgba(255,255,255,0.03); }"
             "QTableWidget::item:selected { background: %3; color: %4; }"
             "QLabel { color: #f0f3f8; background: transparent; }"
-        ).arg(shellBdr, tbarBg, selBg, selFg);
+        ).arg(shellBdr, tbarBg, selBg, selFg, accentBg, destBg, destFg, linkFg);
     }
-    QString selBg = active ? "#007aff" : "#dcdce0";
+    QString selBg = active ? "#007aff" : "#dcdcdc";
     QString selFg = active ? "#ffffff" : "#3a3a3c";
+    QString accentBg = active ? "#007aff" : "#aeaeb2";
+    QString destBg = active ? "#ff3b30" : "#aeaeb2";
+    QString destFg = active ? "#ffffff" : "#3a3a3c";
+    QString linkFg = active ? "#007aff" : "#8e8e93";
     QString tbarBg = active ? "rgba(0,0,0,0.035)" : "rgba(0,0,0,0.012)";
     QString shellBdr = active ? "rgba(0,0,0,0.16)" : "rgba(0,0,0,0.09)";
     return QString(
@@ -119,8 +133,8 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
         "QPushButton:hover { background: #f0f0f5; border-color: #007aff; }"
         "QPushButton#primaryBtn { background-color: %3; border: 1px solid %3; color: %4; font-weight: 600; }"
         "QPushButton#primaryBtn:hover { background-color: #1a88ff; }"
-        "QPushButton#destructiveBtn { background-color: #ff3b30; border: none; color: white; font-weight: 600; }"
-        "QPushButton#borderlessBtn { background: transparent; border: none; color: #007aff; font-weight: 500; padding: 5px 10px; }"
+        "QPushButton#destructiveBtn { background-color: %6; border: none; color: %7; font-weight: 600; }"
+        "QPushButton#borderlessBtn { background: transparent; border: none; color: %8; font-weight: 500; padding: 5px 10px; }"
         "QPushButton:disabled { color: #aeaeb2; background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.08); }"
         "QLineEdit, QTextEdit, QDoubleSpinBox, QDateTimeEdit { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 8px; padding: 5px 10px; color: #1d1d1f; font-size: 12px; }"
         "QComboBox#macPopupButton { background: #ffffff; border: 1px solid rgba(0,0,0,0.16); border-radius: 6px; padding: 3px 26px 3px 9px; color: #1d1d1f; font-size: 12px; }"
@@ -132,15 +146,15 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
         "QTabBar::tab { background: transparent; color: #6e6e73; padding: 5px 14px; border-radius: 7px; margin: 0 2px; font-size: 12px; }"
         "QTabBar::tab:selected { background: #ffffff; color: #1d1d1f; border: 1px solid rgba(0,0,0,0.08); font-weight: 600; }"
         "QProgressBar { background: rgba(0,0,0,0.12); border: none; border-radius: 3px; min-height: 6px; max-height: 6px; }"
-        "QProgressBar::chunk { background: #007aff; border-radius: 3px; }"
+        "QProgressBar::chunk { background: %5; border-radius: 3px; }"
         "QSlider::groove:horizontal { background: rgba(0,0,0,0.14); height: 4px; border-radius: 2px; }"
-        "QSlider::sub-page:horizontal { background: #007aff; height: 4px; border-radius: 2px; }"
+        "QSlider::sub-page:horizontal { background: %5; height: 4px; border-radius: 2px; }"
         "QSlider::handle:horizontal { background: #ffffff; border: 1px solid rgba(0,0,0,0.22); width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
         "QHeaderView::section { background: #f7f7f9; color: #6e6e73; border: none; border-right: 1px solid rgba(0,0,0,0.07); border-bottom: 1px solid rgba(0,0,0,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
         "QTableWidget { background: #ffffff; border: 1px solid rgba(0,0,0,0.10); border-radius: 8px; color: #1d1d1f; font-size: 12px; alternate-background-color: #fafafa; }"
         "QTableWidget::item:selected { background: %3; color: %4; }"
         "QLabel { color: #1d1d1f; background: transparent; }"
-    ).arg(shellBdr, tbarBg, selBg, selFg);
+    ).arg(shellBdr, tbarBg, selBg, selFg, accentBg, destBg, destFg, linkFg);
 }
 
 struct ShimMenuItem {
@@ -368,9 +382,11 @@ public:
         shellLayout_->setSpacing(0);
 
         auto* tbar = new QFrame();
+        tbar_ = tbar;
         tbar->setObjectName("macTitlebar");
         tbar->setFixedHeight(36);
         auto* tbLay = new QHBoxLayout(tbar);
+        tbarLayout_ = tbLay;
         tbLay->setContentsMargins(14, 0, 14, 0);
 
         traffic_ = new TrafficLightGroup(this, tbar);
@@ -530,6 +546,60 @@ public:
                 }
             });
         }
+    }
+
+    void setShimToolbar(QToolBar* tb, bool expanded = false) {
+        if (toolBar_ && toolBar_ != tb) {
+            if (tbarLayout_) tbarLayout_->removeWidget(toolBar_);
+            shellLayout_->removeWidget(toolBar_);
+            toolBar_->deleteLater();
+            toolBar_ = nullptr;
+        } else if (toolBar_ == tb && tb) {
+            if (tbarLayout_) tbarLayout_->removeWidget(tb);
+            shellLayout_->removeWidget(tb);
+        }
+        if (!tb) return;
+        toolBar_ = tb;
+        tb->setMovable(false);
+        tb->setFloatable(false);
+        tb->setIconSize(QSize(16, 16));
+        if (tb->toolButtonStyle() == Qt::ToolButtonIconOnly && tb->property("macExplicitMode").toBool() == false) {
+            tb->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        }
+        QString borderCss = expanded
+            ? (dark_ ? "border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03);"
+                     : "border-bottom: 1px solid rgba(0,0,0,0.08); background: rgba(0,0,0,0.02);")
+            : "border: none; background: transparent;";
+        tb->setStyleSheet(
+            dark_
+                ? QString("QToolBar { %1 spacing: 4px; padding: 2px 6px; }"
+                          "QToolButton { background: transparent; color: #e5e9f0; border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; font-size: 12px; }"
+                          "QToolButton:hover { background: rgba(255,255,255,0.08); }"
+                          "QToolButton:pressed { background: rgba(255,255,255,0.14); }"
+                          "QToolButton:disabled { color: #6e6e73; }").arg(borderCss)
+                : QString("QToolBar { %1 spacing: 4px; padding: 2px 6px; }"
+                          "QToolButton { background: transparent; color: #1d1d1f; border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; font-size: 12px; }"
+                          "QToolButton:hover { background: rgba(0,0,0,0.05); }"
+                          "QToolButton:pressed { background: rgba(0,0,0,0.10); }"
+                          "QToolButton:disabled { color: #aeaeb2; }").arg(borderCss)
+        );
+        for (QAction* act : tb->actions()) {
+            QString sym = act->property("macSfSymbol").toString();
+            if (!sym.isEmpty()) {
+                act->setIcon(QIcon(renderSFSymbol(sym, 16, 16, dark_)));
+            }
+        }
+        if (!expanded && tbarLayout_ && tbar_) {
+            tbar_->setFixedHeight(40);
+            tb->setParent(tbar_);
+            tbarLayout_->addWidget(tb);
+        } else {
+            tb->setParent(shell_);
+            int idx = shellLayout_->indexOf(contentHost_);
+            if (idx >= 0) shellLayout_->insertWidget(idx, tb);
+            else shellLayout_->addWidget(tb);
+        }
+        tb->show();
     }
 
     void setShimMenu(ShimMenu* rootMenu, bool buildFallbackBar = true) {
@@ -769,6 +839,10 @@ protected:
                 ss.replace("border-top-left-radius: 12px; border-top-right-radius: 12px;", "border-top-left-radius: 0px; border-top-right-radius: 0px;");
             }
             shell_->setStyleSheet(ss);
+            setProperty("macDark", dark_);
+            for (auto* sw : shell_->findChildren<MacSwitch*>()) {
+                sw->setWindowActive(active);
+            }
         }
     }
 
@@ -825,9 +899,12 @@ private:
     QGraphicsDropShadowEffect* shadow_ = nullptr;
     QFrame* shell_ = nullptr;
     QVBoxLayout* shellLayout_ = nullptr;
+    QFrame* tbar_ = nullptr;
+    QHBoxLayout* tbarLayout_ = nullptr;
     TrafficLightGroup* traffic_ = nullptr;
     QLabel* titleLbl_ = nullptr;
     QMenuBar* menuBar_ = nullptr;
+    QToolBar* toolBar_ = nullptr;
     ShimMenu* winMenu_ = nullptr;
     QWidget* contentHost_ = nullptr;
     QVBoxLayout* contentLayout_ = nullptr;
@@ -1557,7 +1634,9 @@ MacViewHandle mac_button_create_styled(const char* title, int btn_style, int ena
     else if (btn_style == 2) b->setObjectName("destructiveBtn");
     else if (btn_style == 3) b->setObjectName("borderlessBtn");
     if (cb) {
-        QObject::connect(b, &QPushButton::clicked, b, [cb, user_data]() { cb(user_data); });
+        auto* holder = new QObject(b);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(b, &QPushButton::clicked, holder, [cb, user_data]() { cb(user_data); });
     }
     return static_cast<MacViewHandle>(b);
 }
@@ -1566,7 +1645,9 @@ MacViewHandle mac_checkbox_create(const char* title, int checked, MacBoolCallbac
     auto* ch = new QCheckBox(title ? QString::fromUtf8(title) : QString());
     ch->setChecked(checked != 0);
     if (cb) {
-        QObject::connect(ch, &QCheckBox::toggled, ch, [cb, user_data](bool on) { cb(on ? 1 : 0, user_data); });
+        auto* holder = new QObject(ch);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(ch, &QCheckBox::toggled, holder, [cb, user_data](bool on) { cb(on ? 1 : 0, user_data); });
     }
     return static_cast<MacViewHandle>(ch);
 }
@@ -1620,7 +1701,9 @@ MacViewHandle mac_slider_create(double min_val, double max_val, double value, Ma
     double norm = std::isnan(value) ? 0.0 : std::clamp((value - min_val) / span, 0.0, 1.0);
     sl->setValue(int(std::round(norm * 1000.0)));
     if (cb) {
-        QObject::connect(sl, &QSlider::valueChanged, sl, [sl, cb, user_data](int v) {
+        auto* holder = new QObject(sl);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(sl, &QSlider::valueChanged, holder, [sl, cb, user_data](int v) {
             double mn = sl->property("macMin").toDouble();
             double mx = sl->property("macMax").toDouble();
             double sp = (mx > mn) ? (mx - mn) : 1.0;
@@ -2349,12 +2432,10 @@ signals:
 protected:
     bool eventFilter(QObject* obj, QEvent* e) override {
         if (obj == closeDot_) {
-            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter || e->type() == QEvent::HoverMove) {
+            if (e->type() == QEvent::Enter || e->type() == QEvent::HoverEnter) {
                 closeDot_->setGlyphOpacity(1.0);
-                closeDot_->setHoveredState(true);
             } else if (e->type() == QEvent::Leave || e->type() == QEvent::HoverLeave) {
                 closeDot_->setGlyphOpacity(0.0);
-                closeDot_->setHoveredState(false);
             }
         }
         return QDialog::eventFilter(obj, e);
@@ -2623,6 +2704,29 @@ public:
 
     QColor currentColor() const { return color_; }
 
+    void updateBinding(const QColor& c, bool supportsOpacity, int styleMode, MacTextCallback cb, void* userData) {
+        supportsOpacity_ = supportsOpacity;
+        if (styleMode_ != styleMode) {
+            styleMode_ = styleMode;
+            setFixedSize(styleMode_ == 1 ? 66 : 46, 26);
+        }
+        cb_ = cb;
+        userData_ = userData;
+        if (c.isValid()) {
+            QColor next = c;
+            if (!supportsOpacity_) next.setAlpha(255);
+            if (color_ != next) {
+                color_ = next;
+                update();
+            }
+        }
+        if (g_activeColorWell.data() == this) {
+            g_colorPanelCb = cb_;
+            g_colorPanelUserData = userData_;
+            g_colorPanelSupportsOpacity = supportsOpacity_;
+        }
+    }
+
 protected:
     void paintEvent(QPaintEvent*) override {
         QPainter p(this);
@@ -2840,7 +2944,9 @@ MacViewHandle mac_outline_create(const char** items, int count, MacIndexCallback
     if (lw->count() > 0) lw->setCurrentRow(0);
     new OverlayScrollWatcher(lw);
     if (cb) {
-        QObject::connect(lw, &QListWidget::currentRowChanged, lw, [cb, user_data](int row) {
+        auto* holder = new QObject(lw);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(lw, &QListWidget::currentRowChanged, holder, [cb, user_data](int row) {
             cb(row, user_data);
         });
     }
@@ -2856,6 +2962,49 @@ MacViewHandle mac_outline_add_item(MacViewHandle outline, const char* text) {
     return outline;
 }
 
+void mac_outline_update_rows(MacViewHandle outline, const char** items, const char** row_ids, int count, const char* selected_id, MacIndexCallback cb, void* user_data) {
+    auto* lw = qobject_cast<QListWidget*>(static_cast<QWidget*>(outline));
+    if (!lw) return;
+    int savedScroll = lw->verticalScrollBar() ? lw->verticalScrollBar()->value() : 0;
+    QString targetId = selected_id ? QString::fromUtf8(selected_id) : QString();
+    if (targetId.isEmpty() && lw->currentItem()) {
+        targetId = lw->currentItem()->data(Qt::UserRole).toString();
+    }
+    {
+        QSignalBlocker blocker(lw);
+        lw->clear();
+        int matchRow = -1;
+        for (int i = 0; i < count; ++i) {
+            QString label = (items && items[i]) ? QString::fromUtf8(items[i]) : QString();
+            QString rid = (row_ids && row_ids[i]) ? QString::fromUtf8(row_ids[i]) : QString::number(i);
+            auto* it = new QListWidgetItem(label);
+            it->setData(Qt::UserRole, rid);
+            lw->addItem(it);
+            if (!targetId.isEmpty() && rid == targetId) {
+                matchRow = i;
+            }
+        }
+        if (matchRow >= 0) {
+            lw->setCurrentRow(matchRow);
+        } else if (lw->count() > 0 && selected_id == nullptr) {
+            lw->setCurrentRow(0);
+        }
+    }
+    if (lw->verticalScrollBar()) {
+        lw->verticalScrollBar()->setValue(savedScroll);
+    }
+    if (auto* old = lw->findChild<QObject*>("__mac_cb", Qt::FindDirectChildrenOnly)) {
+        delete old;
+    }
+    if (cb) {
+        auto* holder = new QObject(lw);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(lw, &QListWidget::currentRowChanged, holder, [cb, user_data](int row) {
+            cb(row, user_data);
+        });
+    }
+}
+
 MacViewHandle mac_table_create(const char** cols, int col_count) {
     QStringList colList;
     for (int i = 0; i < col_count; ++i) {
@@ -2865,6 +3014,8 @@ MacViewHandle mac_table_create(const char** cols, int col_count) {
     if (!colList.isEmpty()) tw->setHorizontalHeaderLabels(colList);
     tw->setShowGrid(false);
     tw->setAlternatingRowColors(true);
+    tw->setSelectionBehavior(QAbstractItemView::SelectRows);
+    tw->setSelectionMode(QAbstractItemView::SingleSelection);
     tw->verticalHeader()->setVisible(false);
     tw->verticalHeader()->setDefaultSectionSize(28);
     tw->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -2900,6 +3051,67 @@ void mac_table_clear(MacViewHandle tbl) {
     if (tw) tw->setRowCount(0);
 }
 
+void mac_table_set_selection_callback(MacViewHandle tbl, MacIndexCallback cb, void* user_data) {
+    auto* tw = qobject_cast<QTableWidget*>(static_cast<QWidget*>(tbl));
+    if (!tw) return;
+    if (auto* old = tw->findChild<QObject*>("__mac_cb", Qt::FindDirectChildrenOnly)) {
+        delete old;
+    }
+    if (cb) {
+        auto* holder = new QObject(tw);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(tw, &QTableWidget::currentCellChanged, holder, [cb, user_data](int row, int, int prevRow, int) {
+            if (row != prevRow && row >= 0) {
+                cb(row, user_data);
+            }
+        });
+    }
+}
+
+void mac_table_sync_rows(MacViewHandle tbl, const char** row_ids, const char** cells_flat, int row_count, int col_count, const char* selected_id) {
+    auto* tw = qobject_cast<QTableWidget*>(static_cast<QWidget*>(tbl));
+    if (!tw) return;
+    int savedScroll = tw->verticalScrollBar() ? tw->verticalScrollBar()->value() : 0;
+    QString targetId = selected_id ? QString::fromUtf8(selected_id) : QString();
+    if (targetId.isEmpty() && tw->currentRow() >= 0 && tw->item(tw->currentRow(), 0)) {
+        targetId = tw->item(tw->currentRow(), 0)->data(Qt::UserRole).toString();
+    }
+    {
+        QSignalBlocker blocker(tw);
+        tw->setRowCount(row_count);
+        int cols = std::min(col_count, tw->columnCount());
+        int matchRow = -1;
+        for (int r = 0; r < row_count; ++r) {
+            QString rid = (row_ids && row_ids[r]) ? QString::fromUtf8(row_ids[r]) : QString::number(r);
+            for (int c = 0; c < cols; ++c) {
+                const char* raw = cells_flat ? cells_flat[r * col_count + c] : nullptr;
+                QString val = raw ? QString::fromUtf8(raw) : QString();
+                QTableWidgetItem* it = tw->item(r, c);
+                if (!it) {
+                    it = new QTableWidgetItem(val);
+                    tw->setItem(r, c, it);
+                } else if (it->text() != val) {
+                    it->setText(val);
+                }
+                if (c == 0) {
+                    it->setData(Qt::UserRole, rid);
+                }
+            }
+            if (!targetId.isEmpty() && rid == targetId) {
+                matchRow = r;
+            }
+        }
+        if (matchRow >= 0) {
+            tw->selectRow(matchRow);
+        } else {
+            tw->clearSelection();
+        }
+    }
+    if (tw->verticalScrollBar()) {
+        tw->verticalScrollBar()->setValue(savedScroll);
+    }
+}
+
 MacViewHandle mac_image_sf_create(const char* symbol_name, int width, int height, int dark) {
     int w = width > 0 ? width : 64;
     int h = height > 0 ? height : 64;
@@ -2915,7 +3127,9 @@ MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, 
     auto* le = new QLineEdit();
     if (placeholder) le->setPlaceholderText(QString::fromUtf8(placeholder));
     if (cb) {
-        QObject::connect(le, &QLineEdit::textChanged, le, [cb, user_data](const QString& t) {
+        auto* holder = new QObject(le);
+        holder->setObjectName("__mac_cb");
+        QObject::connect(le, &QLineEdit::textChanged, holder, [cb, user_data](const QString& t) {
             QByteArray utf8 = t.toUtf8();
             cb(utf8.constData(), user_data);
         });
@@ -3011,359 +3225,481 @@ MacViewHandle mac_lottie_create(const char* anim_name, int dark) {
     return static_cast<MacViewHandle>(lt);
 }
 
-class EagleCanvasWidget : public QWidget {
+MacToolbarHandle mac_toolbar_create(const char* identifier) {
+    auto* tb = new QToolBar(identifier ? QString::fromUtf8(identifier) : QString("Toolbar"));
+    tb->setObjectName(identifier ? QString::fromUtf8(identifier) : QString("macToolbar"));
+    return static_cast<MacToolbarHandle>(tb);
+}
+
+void mac_toolbar_add_item(MacToolbarHandle tb_h, const char* identifier, const char* label, const char* sf_symbol, MacCallback cb, void* user_data) {
+    auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h));
+    if (!tb) return;
+    QString text = label ? QString::fromUtf8(label) : QString();
+    QAction* act = tb->addAction(text);
+    if (identifier) act->setObjectName(QString::fromUtf8(identifier));
+    if (sf_symbol && sf_symbol[0] != '\0') {
+        QString sym = QString::fromUtf8(sf_symbol);
+        act->setProperty("macSfSymbol", sym);
+        act->setIcon(QIcon(renderSFSymbol(sym, 16, 16, false)));
+    }
+    if (cb) {
+        QObject::connect(act, &QAction::triggered, tb, [cb, user_data]() { cb(user_data); });
+    }
+}
+
+void mac_toolbar_add_view_item(MacToolbarHandle tb_h, const char* identifier, MacViewHandle view_h) {
+    auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h));
+    auto* w = static_cast<QWidget*>(view_h);
+    if (!tb || !w) return;
+    QAction* act = tb->addWidget(w);
+    if (act && identifier) act->setObjectName(QString::fromUtf8(identifier));
+}
+
+void mac_toolbar_set_item_enabled(MacToolbarHandle tb_h, const char* identifier, int enabled) {
+    auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h));
+    if (!tb || !identifier) return;
+    QString id = QString::fromUtf8(identifier);
+    for (QAction* act : tb->actions()) {
+        if (act->objectName() == id) {
+            act->setEnabled(enabled != 0);
+            break;
+        }
+    }
+}
+
+void mac_toolbar_set_item_tooltip(MacToolbarHandle tb_h, const char* identifier, const char* tooltip) {
+    auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h));
+    if (!tb || !identifier) return;
+    QString id = QString::fromUtf8(identifier);
+    QString tip = tooltip ? QString::fromUtf8(tooltip) : QString();
+    for (QAction* act : tb->actions()) {
+        if (act->objectName() == id) {
+            act->setToolTip(tip);
+            break;
+        }
+    }
+}
+
+void mac_toolbar_add_separator(MacToolbarHandle tb_h) {
+    if (auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h))) {
+        tb->addSeparator();
+    }
+}
+
+void mac_toolbar_add_flexible_space(MacToolbarHandle tb_h) {
+    if (auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h))) {
+        auto* spacer = new QWidget(tb);
+        spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        tb->addWidget(spacer);
+    }
+}
+
+void mac_toolbar_set_display_mode(MacToolbarHandle tb_h, int mode) {
+    if (auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h))) {
+        tb->setProperty("macExplicitMode", true);
+        if (mode == 2) tb->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        else if (mode == 3) tb->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        else tb->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    }
+}
+
+void mac_window_set_toolbar(MacWindowHandle win, MacToolbarHandle tb_h) {
+    mac_window_set_toolbar_style(win, tb_h, 0);
+}
+
+void mac_window_set_toolbar_style(MacWindowHandle win, MacToolbarHandle tb_h, int expanded) {
+    auto* w = validWindow(win);
+    if (!w) return;
+    if (!tb_h) {
+        w->setShimToolbar(nullptr, false);
+        return;
+    }
+    if (auto* tb = qobject_cast<QToolBar*>(static_cast<QWidget*>(tb_h))) {
+        w->setShimToolbar(tb, expanded != 0);
+    }
+}
+
+MacBezierPathHandle mac_bezier_create(void) {
+    auto* p = new QPainterPath();
+    p->setFillRule(Qt::WindingFill); // Match AppKit NSBezierPath.WindingRule.nonZero default
+    return static_cast<MacBezierPathHandle>(p);
+}
+
+void mac_bezier_destroy(MacBezierPathHandle path) {
+    delete static_cast<QPainterPath*>(path);
+}
+
+void mac_bezier_remove_all_points(MacBezierPathHandle path) {
+    if (auto* p = static_cast<QPainterPath*>(path)) {
+        auto rule = p->fillRule();
+        *p = QPainterPath();
+        p->setFillRule(rule);
+    }
+}
+
+void mac_bezier_move_to(MacBezierPathHandle path, double x, double y) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->moveTo(x, y);
+}
+
+void mac_bezier_line_to(MacBezierPathHandle path, double x, double y) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->lineTo(x, y);
+}
+
+void mac_bezier_curve_to(MacBezierPathHandle path, double cp1x, double cp1y, double cp2x, double cp2y, double x, double y) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->cubicTo(cp1x, cp1y, cp2x, cp2y, x, y);
+}
+
+void mac_bezier_quad_to(MacBezierPathHandle path, double cpx, double cpy, double x, double y) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->quadTo(cpx, cpy, x, y);
+}
+
+void mac_bezier_append_rect(MacBezierPathHandle path, double x, double y, double w, double h) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->addRect(x, y, w, h);
+}
+
+void mac_bezier_append_rounded_rect(MacBezierPathHandle path, double x, double y, double w, double h, double rx, double ry) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->addRoundedRect(x, y, w, h, rx, ry);
+}
+
+void mac_bezier_append_oval(MacBezierPathHandle path, double x, double y, double w, double h) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->addEllipse(x, y, w, h);
+}
+
+void mac_bezier_append_arc(MacBezierPathHandle path, double cx, double cy, double r, double start_deg, double end_deg, int clockwise) {
+    auto* p = static_cast<QPainterPath*>(path);
+    if (!p || !std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(r) ||
+        !std::isfinite(start_deg) || !std::isfinite(end_deg) || r <= 0.0) {
+        return;
+    }
+    double d = (clockwise != 0) ? (start_deg - end_deg) : (end_deg - start_deg);
+    d = std::fmod(d, 360.0);
+    if (d < 0.0) d += 360.0;
+    if (d == 0.0 && start_deg != end_deg) d = 360.0;
+    double qtStart = -start_deg;
+    double qtSweep = (clockwise != 0) ? d : -d;
+    QRectF rect(cx - r, cy - r, 2.0 * r, 2.0 * r);
+    if (p->isEmpty()) {
+        p->arcMoveTo(rect, qtStart);
+    }
+    p->arcTo(rect, qtStart, qtSweep);
+}
+
+void mac_bezier_append_path(MacBezierPathHandle dst, MacBezierPathHandle src) {
+    auto* d = static_cast<QPainterPath*>(dst);
+    auto* s = static_cast<QPainterPath*>(src);
+    if (d && s) d->addPath(*s);
+}
+
+void mac_bezier_close(MacBezierPathHandle path) {
+    if (auto* p = static_cast<QPainterPath*>(path)) p->closeSubpath();
+}
+
+void mac_bezier_set_winding_rule(MacBezierPathHandle path, int even_odd) {
+    if (auto* p = static_cast<QPainterPath*>(path)) {
+        p->setFillRule(even_odd ? Qt::OddEvenFill : Qt::WindingFill);
+    }
+}
+
+int mac_bezier_is_empty(MacBezierPathHandle path) {
+    auto* p = static_cast<QPainterPath*>(path);
+    return (!p || p->isEmpty()) ? 1 : 0;
+}
+
+void mac_bezier_current_point(MacBezierPathHandle path, double* x, double* y) {
+    auto* p = static_cast<QPainterPath*>(path);
+    QPointF pt = p ? p->currentPosition() : QPointF();
+    if (x) *x = pt.x();
+    if (y) *y = pt.y();
+}
+
+int mac_bezier_contains(MacBezierPathHandle path, double x, double y) {
+    auto* p = static_cast<QPainterPath*>(path);
+    return (p && p->contains(QPointF(x, y))) ? 1 : 0;
+}
+
+void mac_bezier_bounds(MacBezierPathHandle path, double* x, double* y, double* w, double* h) {
+    auto* p = static_cast<QPainterPath*>(path);
+    QRectF r = p ? p->boundingRect() : QRectF();
+    if (x) *x = r.x();
+    if (y) *y = r.y();
+    if (w) *w = r.width();
+    if (h) *h = r.height();
+}
+
+int mac_bezier_element_count(MacBezierPathHandle path) {
+    auto* p = static_cast<QPainterPath*>(path);
+    return p ? p->elementCount() : 0;
+}
+
+int mac_bezier_element_at(MacBezierPathHandle path, int index, int* type, double* x, double* y) {
+    auto* p = static_cast<QPainterPath*>(path);
+    if (!p || index < 0 || index >= p->elementCount()) return 0;
+    const QPainterPath::Element& el = p->elementAt(index);
+    if (type) *type = static_cast<int>(el.type);
+    if (x) *x = el.x;
+    if (y) *y = el.y;
+    return 1;
+}
+
+static void replaceCallbackHolder(QWidget* w, QObject*& outHolder) {
+    if (auto* old = w->findChild<QObject*>("__mac_cb", Qt::FindDirectChildrenOnly)) {
+        delete old;
+    }
+    outHolder = new QObject(w);
+    outHolder->setObjectName("__mac_cb");
+}
+
+void mac_view_destroy(MacViewHandle view) {
+    if (auto* w = static_cast<QWidget*>(view)) {
+        w->hide();
+        w->setParent(nullptr);
+        w->deleteLater();
+    }
+}
+
+void mac_stack_detach_all(MacViewHandle stack) {
+    auto* w = static_cast<QWidget*>(stack);
+    if (!w) return;
+    auto* lay = qobject_cast<QBoxLayout*>(w->layout());
+    if (!lay) return;
+    while (lay->count() > 0) {
+        QLayoutItem* it = lay->takeAt(0);
+        delete it;
+    }
+}
+
+void mac_button_update(MacViewHandle btn, const char* title, int btn_style, int enabled, MacCallback cb, void* user_data) {
+    auto* b = qobject_cast<QPushButton*>(static_cast<QWidget*>(btn));
+    if (!b) return;
+    QString qtitle = title ? QString::fromUtf8(title) : QString("Button");
+    if (b->text() != qtitle) b->setText(qtitle);
+    bool en = (enabled != 0);
+    if (b->isEnabled() != en) {
+        b->setEnabled(en);
+        b->setCursor(en ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    }
+    QString objName;
+    if (btn_style == 1) objName = "primaryBtn";
+    else if (btn_style == 2) objName = "destructiveBtn";
+    else if (btn_style == 3) objName = "borderlessBtn";
+    if (b->objectName() != objName) {
+        b->setObjectName(objName);
+        b->style()->unpolish(b);
+        b->style()->polish(b);
+        b->update();
+    }
+    QObject* holder = nullptr;
+    replaceCallbackHolder(b, holder);
+    if (cb) {
+        QObject::connect(b, &QPushButton::clicked, holder, [cb, user_data]() { cb(user_data); });
+    }
+}
+
+void mac_checkbox_update(MacViewHandle chk, const char* title, int checked, MacBoolCallback cb, void* user_data) {
+    auto* ch = qobject_cast<QCheckBox*>(static_cast<QWidget*>(chk));
+    if (!ch) return;
+    QString qtitle = title ? QString::fromUtf8(title) : QString();
+    if (ch->text() != qtitle) ch->setText(qtitle);
+    bool on = (checked != 0);
+    if (ch->isChecked() != on) {
+        QSignalBlocker blocker(ch);
+        ch->setChecked(on);
+    }
+    QObject* holder = nullptr;
+    replaceCallbackHolder(ch, holder);
+    if (cb) {
+        QObject::connect(ch, &QCheckBox::toggled, holder, [cb, user_data](bool state) { cb(state ? 1 : 0, user_data); });
+    }
+}
+
+void mac_textfield_update(MacViewHandle tf, const char* placeholder, const char* text, MacTextCallback cb, void* user_data) {
+    auto* le = qobject_cast<QLineEdit*>(static_cast<QWidget*>(tf));
+    if (!le) return;
+    QString qph = placeholder ? QString::fromUtf8(placeholder) : QString();
+    if (le->placeholderText() != qph) le->setPlaceholderText(qph);
+    QString qt = text ? QString::fromUtf8(text) : QString();
+    if (le->text() != qt) {
+        QSignalBlocker blocker(le);
+        le->setText(qt);
+    }
+    QObject* holder = nullptr;
+    replaceCallbackHolder(le, holder);
+    if (cb) {
+        QObject::connect(le, &QLineEdit::textChanged, holder, [cb, user_data](const QString& t) {
+            QByteArray utf8 = t.toUtf8();
+            cb(utf8.constData(), user_data);
+        });
+    }
+}
+
+void mac_slider_update(MacViewHandle sl_h, double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data) {
+    auto* sl = qobject_cast<QSlider*>(static_cast<QWidget*>(sl_h));
+    if (!sl) return;
+    if (!sl->isSliderDown()) {
+        mac_slider_set_value(sl_h, min_val, max_val, value);
+    }
+    QObject* holder = nullptr;
+    replaceCallbackHolder(sl, holder);
+    if (cb) {
+        QObject::connect(sl, &QSlider::valueChanged, holder, [sl, cb, user_data](int v) {
+            double mn = sl->property("macMin").toDouble();
+            double mx = sl->property("macMax").toDouble();
+            double sp = (mx > mn) ? (mx - mn) : 1.0;
+            cb(mn + (v / 1000.0) * sp, user_data);
+        });
+    }
+}
+
+void mac_color_view_set_color(MacViewHandle view, const char* hex_color) {
+    auto* w = static_cast<QWidget*>(view);
+    if (!w) return;
+    QColor col(hex_color ? QString::fromUtf8(hex_color) : QString("#007aff"));
+    if (!col.isValid()) col = QColor("#007aff");
+    QPalette pal = w->palette();
+    if (pal.color(QPalette::Window) != col) {
+        pal.setColor(QPalette::Window, col);
+        w->setPalette(pal);
+        w->update();
+    }
+}
+
+void mac_colorwell_update(MacViewHandle well, const char* hex_color, int supports_opacity, int style_mode, MacTextCallback cb, void* user_data) {
+    if (auto* cw = qobject_cast<ShimColorWell*>(static_cast<QWidget*>(well))) {
+        QColor col(hex_color ? QString::fromUtf8(hex_color) : QString("#007aff"));
+        cw->updateBinding(col, supports_opacity != 0, style_mode, cb, user_data);
+    }
+}
+
+void mac_colorwell_trigger_from_ui(MacViewHandle well, const char* hex_color) {
+    if (auto* cw = qobject_cast<ShimColorWell*>(static_cast<QWidget*>(well))) {
+        QColor col(hex_color ? QString::fromUtf8(hex_color) : QString());
+        if (col.isValid()) cw->setColorFromUI(col, true);
+    }
+}
+
+namespace {
+class MacPanZoomWatcher : public QObject {
 public:
-    enum Kind { Line, Rect, Circle, Arc, Text };
-    struct Prim {
-        Kind kind;
-        double x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-        double strokeW = 0.2;
-        QColor color;
-        bool filled = false;
-        double alpha = 1.0;
-        QString text;
-    };
-
-    explicit EagleCanvasWidget(bool dark, QWidget* parent = nullptr)
-        : QWidget(parent), dark_(dark) {
-        setMinimumSize(480, 360);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-        setProperty("macFullWidth", true);
-        setMouseTracking(true);
-    }
-
-    void clearPrimitives() {
-        prims_.clear();
-        update();
-    }
-
-    void setBounds(double minX, double minY, double maxX, double maxY) {
-        minX_ = minX; minY_ = minY;
-        maxX_ = (maxX > minX) ? maxX : (minX + 10.0);
-        maxY_ = (maxY > minY) ? maxY : (minY + 10.0);
-        hasBounds_ = true;
-        fitToView();
-    }
-
-    void addPrimitive(const Prim& p) {
-        prims_.append(p);
-        update();
-    }
-
-    void fitToView() {
-        zoom_ = 1.0;
-        pan_ = QPointF(0.0, 0.0);
-        update();
-    }
-
-    void zoomBy(double factor) {
-        zoom_ = qBound(0.15, zoom_ * factor, 40.0);
-        update();
+    MacPanZoomWatcher(QWidget* target, MacPanCallback onPan, MacZoomAtCallback onZoomAt, MacResetCallback onReset, void* userData)
+        : QObject(target), target_(target), onPan_(onPan), onZoomAt_(onZoomAt), onReset_(onReset), userData_(userData) {
+        if (target_) {
+            target_->setMouseTracking(true);
+            target_->installEventFilter(this);
+        }
     }
 
 protected:
-    void wheelEvent(QWheelEvent* e) override {
-        double delta = e->angleDelta().y();
-        if (delta != 0.0) {
-            zoomBy(delta > 0 ? 1.15 : 1.0 / 1.15);
-            e->accept();
-            return;
-        }
-        QWidget::wheelEvent(e);
-    }
-
-    void mousePressEvent(QMouseEvent* e) override {
-        if (e->button() == Qt::LeftButton || e->button() == Qt::MiddleButton) {
-            panning_ = true;
-            lastMouse_ = e->position();
-            setCursor(Qt::ClosedHandCursor);
-            e->accept();
-            return;
-        }
-        QWidget::mousePressEvent(e);
-    }
-
-    void mouseMoveEvent(QMouseEvent* e) override {
-        if (panning_) {
-            QPointF d = e->position() - lastMouse_;
-            lastMouse_ = e->position();
-            pan_ += d;
-            update();
-            e->accept();
-            return;
-        }
-        QWidget::mouseMoveEvent(e);
-    }
-
-    void mouseReleaseEvent(QMouseEvent* e) override {
-        if (panning_) {
-            panning_ = false;
-            unsetCursor();
-        }
-        QWidget::mouseReleaseEvent(e);
-    }
-
-    void mouseDoubleClickEvent(QMouseEvent* e) override {
-        if (e->button() == Qt::LeftButton) {
-            fitToView();
-            e->accept();
-            return;
-        }
-        QWidget::mouseDoubleClickEvent(e);
-    }
-
-    void paintEvent(QPaintEvent*) override {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing, true);
-
-        QColor bg = dark_ ? QColor("#111318") : QColor("#181b22");
-        p.fillRect(rect(), bg);
-
-        // Subtle CAD grid
-        p.setPen(QPen(QColor(255, 255, 255, 14), 1.0));
-        for (int gx = 0; gx < width(); gx += 32) p.drawLine(gx, 0, gx, height());
-        for (int gy = 0; gy < height(); gy += 32) p.drawLine(0, gy, width(), gy);
-
-        double bw = hasBounds_ ? (maxX_ - minX_) : 100.0;
-        double bh = hasBounds_ ? (maxY_ - minY_) : 100.0;
-        double pad = 28.0;
-        double availW = qMax(10.0, width() - pad * 2.0);
-        double availH = qMax(10.0, height() - pad * 2.0);
-        double baseScale = qMin(availW / bw, availH / bh) * zoom_;
-
-        double cxWorld = minX_ + bw * 0.5;
-        double cyWorld = minY_ + bh * 0.5;
-        double cxScreen = width() * 0.5 + pan_.x();
-        double cyScreen = height() * 0.5 + pan_.y();
-
-        auto mapPt = [&](double wx, double wy) -> QPointF {
-            return QPointF(cxScreen + (wx - cxWorld) * baseScale,
-                           cyScreen - (wy - cyWorld) * baseScale);
-        };
-
-        for (const Prim& pr : prims_) {
-            QColor c = pr.color;
-            c.setAlphaF(qBound(0.05, pr.alpha, 1.0));
-            double sw = qMax(1.0, pr.strokeW * baseScale);
-
-            switch (pr.kind) {
-            case Line: {
-                QPen pen(c, sw, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-                p.setPen(pen);
-                p.setBrush(Qt::NoBrush);
-                p.drawLine(mapPt(pr.x1, pr.y1), mapPt(pr.x2, pr.y2));
-                break;
+    bool eventFilter(QObject* obj, QEvent* e) override {
+        if (obj != target_ || !target_) return QObject::eventFilter(obj, e);
+        switch (e->type()) {
+        case QEvent::NativeGesture: {
+            auto* nge = static_cast<QNativeGestureEvent*>(e);
+            QPointF localPos = target_->mapFromGlobal(QCursor::pos());
+            if (nge->gestureType() == Qt::ZoomNativeGesture && onZoomAt_) {
+                double factor = std::clamp(1.0 + nge->value(), 0.5, 2.0);
+                onZoomAt_(localPos.x(), localPos.y(), factor, userData_);
+                e->accept();
+                return true;
+            } else if (nge->gestureType() == Qt::PanNativeGesture && onPan_) {
+                onPan_(nge->delta().x(), nge->delta().y(), userData_);
+                e->accept();
+                return true;
             }
-            case Rect: {
-                QPointF p1 = mapPt(pr.x1, pr.y1);
-                QPointF p2 = mapPt(pr.x1 + pr.x2, pr.y1 + pr.y2);
-                QRectF rr(QPointF(qMin(p1.x(), p2.x()), qMin(p1.y(), p2.y())),
-                          QPointF(qMax(p1.x(), p2.x()), qMax(p1.y(), p2.y())));
-                if (pr.filled) {
-                    p.setPen(Qt::NoPen);
-                    p.setBrush(c);
-                } else {
-                    p.setPen(QPen(c, sw));
-                    p.setBrush(Qt::NoBrush);
+            break;
+        }
+        case QEvent::Wheel: {
+            auto* we = static_cast<QWheelEvent*>(e);
+            bool isTouchpad = (we->device() && we->device()->type() == QInputDevice::DeviceType::TouchPad)
+                           || (we->source() == Qt::MouseEventSynthesizedBySystem);
+            bool forceZoom = (we->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) != 0;
+            if (isTouchpad && !forceZoom && onPan_) {
+                QPointF delta = !we->pixelDelta().isNull()
+                    ? QPointF(we->pixelDelta())
+                    : QPointF(we->angleDelta()) * 0.25;
+                if (!delta.isNull()) {
+                    onPan_(delta.x(), delta.y(), userData_);
+                    we->accept();
+                    return true;
                 }
-                p.drawRect(rr);
-                break;
             }
-            case Circle: {
-                QPointF ctr = mapPt(pr.x1, pr.y1);
-                double rad = qMax(1.2, pr.x2 * baseScale);
-                if (pr.filled) {
-                    p.setPen(Qt::NoPen);
-                    p.setBrush(c);
-                } else {
-                    p.setPen(QPen(c, sw));
-                    p.setBrush(Qt::NoBrush);
+            if (onZoomAt_) {
+                QPointF localPos = target_->mapFromGlobal(QCursor::pos());
+                double dy = we->angleDelta().y();
+                if (dy != 0.0) {
+                    if (we->inverted()) dy = -dy;
+                    onZoomAt_(localPos.x(), localPos.y(), std::pow(1.0015, dy), userData_);
+                    we->accept();
+                    return true;
                 }
-                p.drawEllipse(ctr, rad, rad);
-                break;
+                double pdy = we->pixelDelta().y();
+                if (pdy != 0.0) {
+                    if (we->inverted()) pdy = -pdy;
+                    onZoomAt_(localPos.x(), localPos.y(), std::pow(1.003, pdy), userData_);
+                    we->accept();
+                    return true;
+                }
             }
-            case Arc: {
-                QPointF ctr = mapPt(pr.x1, pr.y1);
-                double rad = qMax(1.5, pr.x2 * baseScale);
-                QRectF rr(ctr.x() - rad, ctr.y() - rad, rad * 2.0, rad * 2.0);
-                p.setPen(QPen(c, 1.8, Qt::SolidLine, Qt::RoundCap));
-                p.setBrush(Qt::NoBrush);
-                p.drawArc(rr, int(pr.y2 * 16.0), int(pr.strokeW * 16.0));
-                break;
-            }
-            case Text: {
-                QPointF pt = mapPt(pr.x1, pr.y1);
-                p.setPen(c);
-                QFont f = p.font();
-                f.setPixelSize(qBound(8, int(pr.x2 * baseScale), 24));
-                f.setBold(true);
-                p.setFont(f);
-                p.drawText(pt, pr.text);
-                break;
-            }
-            }
+            break;
         }
+        case QEvent::MouseButtonPress: {
+            auto* me = static_cast<QMouseEvent*>(e);
+            if (onPan_ && (me->button() == Qt::LeftButton || me->button() == Qt::MiddleButton)) {
+                panning_ = true;
+                lastMouse_ = me->position();
+                target_->setCursor(Qt::ClosedHandCursor);
+                me->accept();
+                return true;
+            }
+            break;
+        }
+        case QEvent::MouseMove: {
+            auto* me = static_cast<QMouseEvent*>(e);
+            if (panning_ && onPan_) {
+                QPointF d = me->position() - lastMouse_;
+                lastMouse_ = me->position();
+                onPan_(d.x(), d.y(), userData_);
+                me->accept();
+                return true;
+            }
+            break;
+        }
+        case QEvent::MouseButtonRelease: {
+            if (panning_) {
+                panning_ = false;
+                target_->unsetCursor();
+            }
+            break;
+        }
+        case QEvent::MouseButtonDblClick: {
+            auto* me = static_cast<QMouseEvent*>(e);
+            if (onReset_ && me->button() == Qt::LeftButton) {
+                onReset_(userData_);
+                me->accept();
+                return true;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+        return QObject::eventFilter(obj, e);
     }
 
 private:
-    bool dark_ = true;
-    bool hasBounds_ = false;
-    double minX_ = 0, minY_ = 0, maxX_ = 100, maxY_ = 100;
-    double zoom_ = 1.0;
-    QPointF pan_{0.0, 0.0};
+    QWidget* target_ = nullptr;
+    MacPanCallback onPan_ = nullptr;
+    MacZoomAtCallback onZoomAt_ = nullptr;
+    MacResetCallback onReset_ = nullptr;
+    void* userData_ = nullptr;
     bool panning_ = false;
     QPointF lastMouse_;
-    QVector<Prim> prims_;
 };
+} // namespace
 
-MacViewHandle mac_canvas_create(int dark) {
-    return static_cast<MacViewHandle>(new EagleCanvasWidget(dark != 0));
-}
-
-void mac_canvas_clear(MacViewHandle canvas) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->clearPrimitives();
-}
-
-void mac_canvas_set_bounds(MacViewHandle canvas, double min_x, double min_y, double max_x, double max_y) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->setBounds(min_x, min_y, max_x, max_y);
-}
-
-void mac_canvas_add_line(MacViewHandle canvas, double x1, double y1, double x2, double y2, double width, const char* hex_color, double alpha) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
-        EagleCanvasWidget::Prim pr;
-        pr.kind = EagleCanvasWidget::Line;
-        pr.x1 = x1; pr.y1 = y1; pr.x2 = x2; pr.y2 = y2;
-        pr.strokeW = width;
-        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#ff5555");
-        pr.alpha = alpha;
-        c->addPrimitive(pr);
+void mac_gesture_attach_pan_zoom(MacViewHandle view, MacPanCallback on_pan, MacZoomAtCallback on_zoom_at, MacResetCallback on_reset, void* user_data) {
+    if (auto* w = static_cast<QWidget*>(view)) {
+        new MacPanZoomWatcher(w, on_pan, on_zoom_at, on_reset, user_data);
     }
-}
-
-void mac_canvas_add_rect(MacViewHandle canvas, double x, double y, double w, double h, double stroke_w, const char* hex_color, int filled, double alpha) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
-        EagleCanvasWidget::Prim pr;
-        pr.kind = EagleCanvasWidget::Rect;
-        pr.x1 = x; pr.y1 = y; pr.x2 = w; pr.y2 = h;
-        pr.strokeW = stroke_w;
-        pr.filled = (filled != 0);
-        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#44aa44");
-        pr.alpha = alpha;
-        c->addPrimitive(pr);
-    }
-}
-
-void mac_canvas_add_circle(MacViewHandle canvas, double cx, double cy, double r, double stroke_w, const char* hex_color, int filled, double alpha) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
-        EagleCanvasWidget::Prim pr;
-        pr.kind = EagleCanvasWidget::Circle;
-        pr.x1 = cx; pr.y1 = cy; pr.x2 = r;
-        pr.strokeW = stroke_w;
-        pr.filled = (filled != 0);
-        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#44cc77");
-        pr.alpha = alpha;
-        c->addPrimitive(pr);
-    }
-}
-
-void mac_canvas_add_arc(MacViewHandle canvas, double cx, double cy, double r, double start_deg, double span_deg, double stroke_w, const char* hex_color, double alpha) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
-        EagleCanvasWidget::Prim pr;
-        pr.kind = EagleCanvasWidget::Arc;
-        pr.x1 = cx; pr.y1 = cy; pr.x2 = r; pr.y2 = start_deg;
-        pr.strokeW = span_deg; // stored in strokeW; rendered with 1px-2px pen
-        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#cccccc");
-        pr.alpha = alpha;
-        c->addPrimitive(pr);
-    }
-}
-
-void mac_canvas_add_text(MacViewHandle canvas, double x, double y, double size, const char* text, const char* hex_color, double alpha) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) {
-        EagleCanvasWidget::Prim pr;
-        pr.kind = EagleCanvasWidget::Text;
-        pr.x1 = x; pr.y1 = y; pr.x2 = size;
-        pr.text = text ? QString::fromUtf8(text) : QString();
-        pr.color = QColor(hex_color ? QString::fromUtf8(hex_color) : "#e5e9f0");
-        pr.alpha = alpha;
-        c->addPrimitive(pr);
-    }
-}
-
-void mac_canvas_fit(MacViewHandle canvas) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->fitToView();
-}
-
-void mac_canvas_zoom(MacViewHandle canvas, double factor) {
-    if (auto* c = static_cast<EagleCanvasWidget*>(canvas)) c->zoomBy(factor);
-}
-
-int mac_test_click_button(MacWindowHandle win, const char* title) {
-    auto* w = validWindow(win);
-    if (!w || !title) return 0;
-    QString target = QString::fromUtf8(title);
-    for (QPushButton* btn : w->findChildren<QPushButton*>()) {
-        if (btn->text() == target && btn->isEnabled()) {
-            QTest::mouseClick(btn, Qt::LeftButton);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int mac_test_set_text(MacWindowHandle win, const char* placeholder, const char* text) {
-    auto* w = validWindow(win);
-    if (!w || !placeholder || !text) return 0;
-    QString ph = QString::fromUtf8(placeholder);
-    for (QLineEdit* le : w->findChildren<QLineEdit*>()) {
-        if (le->placeholderText() == ph) {
-            le->setFocus();
-            le->clear();
-            QTest::keyClicks(le, QString::fromUtf8(text));
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int mac_test_find_label(MacWindowHandle win, const char* text) {
-    auto* w = validWindow(win);
-    if (!w || !text) return 0;
-    QString target = QString::fromUtf8(text);
-    for (QLabel* lbl : w->findChildren<QLabel*>()) {
-        if (lbl->text() == target) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int mac_test_lineedit_has_focus(MacWindowHandle win, const char* placeholder) {
-    auto* w = validWindow(win);
-    if (!w || !placeholder) return 0;
-    QString ph = QString::fromUtf8(placeholder);
-    for (QLineEdit* le : w->findChildren<QLineEdit*>()) {
-        if (le->placeholderText() == ph) {
-            return le->hasFocus() ? 1 : 0;
-        }
-    }
-    return 0;
-}
-
-int mac_test_set_colorwell(MacWindowHandle win, const char* hex_color) {
-    auto* w = validWindow(win);
-    if (!w || !hex_color) return 0;
-    QColor c(QString::fromUtf8(hex_color));
-    if (!c.isValid()) return 0;
-    for (ShimColorWell* cw : w->findChildren<ShimColorWell*>()) {
-        cw->setColorFromUI(c, true);
-        return 1;
-    }
-    return 0;
-}
-
-void mac_test_wait_ms(int ms) {
-    QTest::qWait(ms > 0 ? ms : 10);
 }
 
 } // extern "C"

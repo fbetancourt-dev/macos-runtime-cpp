@@ -2,3 +2,8 @@ module MacOSShimC {
     header "MacOSShim.h"
     export *
 }
+
+module MacOSShimTestC {
+    header "MacOSShimTest.h"
+    export *
+}

@@ -9,12 +9,17 @@ typedef void* MacAppHandle;
 typedef void* MacWindowHandle;
 typedef void* MacViewHandle;
 typedef void* MacMenuHandle;
+typedef void* MacToolbarHandle;
+typedef void* MacBezierPathHandle;
 
 typedef void (*MacCallback)(void* user_data);
 typedef void (*MacIndexCallback)(int index, void* user_data);
 typedef void (*MacBoolCallback)(int checked, void* user_data);
 typedef void (*MacDoubleCallback)(double value, void* user_data);
 typedef void (*MacTextCallback)(const char* text, void* user_data);
+typedef void (*MacPanCallback)(double dx, double dy, void* user_data);
+typedef void (*MacZoomAtCallback)(double cx, double cy, double factor, void* user_data);
+typedef void (*MacResetCallback)(void* user_data);
 
 /* Application lifecycle & Global/Window Menu */
 MacAppHandle mac_app_init(int argc, char** argv);
@@ -100,15 +105,19 @@ MacViewHandle mac_colorwell_create(const char* hex_color, MacTextCallback cb, vo
 MacViewHandle mac_colorwell_create_ex(const char* hex_color, int supports_opacity, int expanded_style, MacTextCallback cb, void* user_data);
 void mac_colorwell_set_key(MacViewHandle well, int key);
 void mac_colorwell_set_key_str(MacViewHandle well, const char* key);
+void mac_colorwell_trigger_from_ui(MacViewHandle well, const char* hex_color);
 MacViewHandle mac_color_view_create(const char* hex_color);
 
 MacViewHandle mac_outline_create(const char** items, int count, MacIndexCallback cb, void* user_data);
 MacViewHandle mac_outline_add_item(MacViewHandle outline, const char* text);
+void mac_outline_update_rows(MacViewHandle outline, const char** items, const char** row_ids, int count, const char* selected_id, MacIndexCallback cb, void* user_data);
 
 MacViewHandle mac_table_create(const char** cols, int col_count);
 void mac_table_add_column(MacViewHandle tbl, const char* title);
 void mac_table_add_row(MacViewHandle tbl, const char** cells, int cell_count);
 void mac_table_clear(MacViewHandle tbl);
+void mac_table_set_selection_callback(MacViewHandle tbl, MacIndexCallback cb, void* user_data);
+void mac_table_sync_rows(MacViewHandle tbl, const char** row_ids, const char** cells_flat, int row_count, int col_count, const char* selected_id);
 
 MacViewHandle mac_image_sf_create(const char* symbol_name, int width, int height, int dark);
 MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, void* user_data);
@@ -124,25 +133,52 @@ MacViewHandle mac_chart_create(const char** labels, const double* values, int co
 MacViewHandle mac_markdown_create(const char* md, int dark);
 MacViewHandle mac_lottie_create(const char* anim_name, int dark);
 
-/* 2D Vector Canvas (CoreGraphics / CAD viewport backed by QPainter) */
-MacViewHandle mac_canvas_create(int dark);
-void mac_canvas_clear(MacViewHandle canvas);
-void mac_canvas_set_bounds(MacViewHandle canvas, double min_x, double min_y, double max_x, double max_y);
-void mac_canvas_add_line(MacViewHandle canvas, double x1, double y1, double x2, double y2, double width, const char* hex_color, double alpha);
-void mac_canvas_add_rect(MacViewHandle canvas, double x, double y, double w, double h, double stroke_w, const char* hex_color, int filled, double alpha);
-void mac_canvas_add_circle(MacViewHandle canvas, double cx, double cy, double r, double stroke_w, const char* hex_color, int filled, double alpha);
-void mac_canvas_add_arc(MacViewHandle canvas, double cx, double cy, double r, double start_deg, double span_deg, double stroke_w, const char* hex_color, double alpha);
-void mac_canvas_add_text(MacViewHandle canvas, double x, double y, double size, const char* text, const char* hex_color, double alpha);
-void mac_canvas_fit(MacViewHandle canvas);
-void mac_canvas_zoom(MacViewHandle canvas, double factor);
+/* NSToolbar (backed by QToolBar) */
+MacToolbarHandle mac_toolbar_create(const char* identifier);
+void mac_toolbar_add_item(MacToolbarHandle tb, const char* identifier, const char* label, const char* sf_symbol, MacCallback cb, void* user_data);
+void mac_toolbar_add_view_item(MacToolbarHandle tb, const char* identifier, MacViewHandle view);
+void mac_toolbar_set_item_enabled(MacToolbarHandle tb, const char* identifier, int enabled);
+void mac_toolbar_set_item_tooltip(MacToolbarHandle tb, const char* identifier, const char* tooltip);
+void mac_toolbar_add_separator(MacToolbarHandle tb);
+void mac_toolbar_add_flexible_space(MacToolbarHandle tb);
+void mac_toolbar_set_display_mode(MacToolbarHandle tb, int mode);
+void mac_window_set_toolbar(MacWindowHandle win, MacToolbarHandle tb);
+void mac_window_set_toolbar_style(MacWindowHandle win, MacToolbarHandle tb, int expanded);
 
-/* Automated E2E Test Helpers (backed by Qt6::Test) */
-int mac_test_click_button(MacWindowHandle win, const char* title);
-int mac_test_set_text(MacWindowHandle win, const char* placeholder, const char* text);
-int mac_test_find_label(MacWindowHandle win, const char* text);
-int mac_test_lineedit_has_focus(MacWindowHandle win, const char* placeholder);
-int mac_test_set_colorwell(MacWindowHandle win, const char* hex_color);
-void mac_test_wait_ms(int ms);
+/* NSBezierPath (backed by QPainterPath) */
+MacBezierPathHandle mac_bezier_create(void);
+void mac_bezier_destroy(MacBezierPathHandle path);
+void mac_bezier_remove_all_points(MacBezierPathHandle path);
+void mac_bezier_move_to(MacBezierPathHandle path, double x, double y);
+void mac_bezier_line_to(MacBezierPathHandle path, double x, double y);
+void mac_bezier_curve_to(MacBezierPathHandle path, double cp1x, double cp1y, double cp2x, double cp2y, double x, double y);
+void mac_bezier_quad_to(MacBezierPathHandle path, double cpx, double cpy, double x, double y);
+void mac_bezier_append_rect(MacBezierPathHandle path, double x, double y, double w, double h);
+void mac_bezier_append_rounded_rect(MacBezierPathHandle path, double x, double y, double w, double h, double rx, double ry);
+void mac_bezier_append_oval(MacBezierPathHandle path, double x, double y, double w, double h);
+void mac_bezier_append_arc(MacBezierPathHandle path, double cx, double cy, double r, double start_deg, double end_deg, int clockwise);
+void mac_bezier_append_path(MacBezierPathHandle dst, MacBezierPathHandle src);
+void mac_bezier_close(MacBezierPathHandle path);
+void mac_bezier_set_winding_rule(MacBezierPathHandle path, int even_odd);
+int mac_bezier_is_empty(MacBezierPathHandle path);
+void mac_bezier_current_point(MacBezierPathHandle path, double* x, double* y);
+int mac_bezier_contains(MacBezierPathHandle path, double x, double y);
+void mac_bezier_bounds(MacBezierPathHandle path, double* x, double* y, double* w, double* h);
+int mac_bezier_element_count(MacBezierPathHandle path);
+int mac_bezier_element_at(MacBezierPathHandle path, int index, int* type, double* x, double* y);
+
+/* Standard macOS/iOS Pan & Zoom Gesture Recognizer (Trackpad + Physical Mouse) */
+void mac_gesture_attach_pan_zoom(MacViewHandle view, MacPanCallback on_pan, MacZoomAtCallback on_zoom_at, MacResetCallback on_reset, void* user_data);
+
+/* Incremental view reconciliation helpers */
+void mac_view_destroy(MacViewHandle view);
+void mac_stack_detach_all(MacViewHandle stack);
+void mac_button_update(MacViewHandle btn, const char* title, int btn_style, int enabled, MacCallback cb, void* user_data);
+void mac_checkbox_update(MacViewHandle chk, const char* title, int checked, MacBoolCallback cb, void* user_data);
+void mac_textfield_update(MacViewHandle tf, const char* placeholder, const char* text, MacTextCallback cb, void* user_data);
+void mac_slider_update(MacViewHandle sl, double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data);
+void mac_color_view_set_color(MacViewHandle view, const char* hex_color);
+void mac_colorwell_update(MacViewHandle well, const char* hex_color, int supports_opacity, int style_mode, MacTextCallback cb, void* user_data);
 
 #ifdef __cplusplus
 }

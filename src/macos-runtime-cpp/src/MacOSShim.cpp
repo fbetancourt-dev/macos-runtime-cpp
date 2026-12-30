@@ -112,6 +112,14 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
             "QTableWidget { background: transparent; border: 1px solid rgba(255,255,255,0.10); border-radius: 8px; color: #e5e9f0; font-size: 12px; alternate-background-color: rgba(255,255,255,0.03); }"
             "QTableWidget::item:selected { background: %3; color: %4; }"
             "QLabel { color: #f0f3f8; background: transparent; }"
+            "QScrollBar:vertical { background: transparent; width: 10px; margin: 3px 2px 3px 0; border: none; }"
+            "QScrollBar::handle:vertical { background: rgba(255,255,255,0.28); min-height: 28px; border-radius: 4px; }"
+            "QScrollBar::handle:vertical:hover { background: rgba(255,255,255,0.52); }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical, QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { height: 0px; background: transparent; border: none; }"
+            "QScrollBar:horizontal { background: transparent; height: 10px; margin: 0 3px 2px 3px; border: none; }"
+            "QScrollBar::handle:horizontal { background: rgba(255,255,255,0.28); min-width: 28px; border-radius: 4px; }"
+            "QScrollBar::handle:horizontal:hover { background: rgba(255,255,255,0.52); }"
+            "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal, QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { width: 0px; background: transparent; border: none; }"
         ).arg(shellBdr, tbarBg, selBg, selFg, accentBg, destBg, destFg, linkFg);
     }
     QString selBg = active ? "#007aff" : "#dcdcdc";
@@ -156,6 +164,14 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
         "QTableWidget { background: #ffffff; border: 1px solid rgba(0,0,0,0.10); border-radius: 8px; color: #1d1d1f; font-size: 12px; alternate-background-color: #fafafa; }"
         "QTableWidget::item:selected { background: %3; color: %4; }"
         "QLabel { color: #1d1d1f; background: transparent; }"
+        "QScrollBar:vertical { background: transparent; width: 10px; margin: 3px 2px 3px 0; border: none; }"
+        "QScrollBar::handle:vertical { background: rgba(0,0,0,0.24); min-height: 28px; border-radius: 4px; }"
+        "QScrollBar::handle:vertical:hover { background: rgba(0,0,0,0.46); }"
+        "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical, QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { height: 0px; background: transparent; border: none; }"
+        "QScrollBar:horizontal { background: transparent; height: 10px; margin: 0 3px 2px 3px; border: none; }"
+        "QScrollBar::handle:horizontal { background: rgba(0,0,0,0.24); min-width: 28px; border-radius: 4px; }"
+        "QScrollBar::handle:horizontal:hover { background: rgba(0,0,0,0.46); }"
+        "QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal, QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { width: 0px; background: transparent; border: none; }"
     ).arg(shellBdr, tbarBg, selBg, selFg, accentBg, destBg, destFg, linkFg);
 }
 

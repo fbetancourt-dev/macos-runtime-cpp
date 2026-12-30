@@ -1364,6 +1364,7 @@ int mac_alert_run(MacWindowHandle parent, const char* title, const char* info, i
         QAbstractButton* clicked = box->clickedButton();
         if (clicked == b2) res = 1001; // NSAlertSecondButtonReturn
         else if (clicked == b3) res = 1002; // NSAlertThirdButtonReturn
+        else if (clicked == nullptr) res = b2 ? 1001 : -1000; // Esc / close -> cancel
         delete box.data();
     }
     return res;
@@ -1438,6 +1439,12 @@ void mac_view_set_frame_size(MacViewHandle view, int width, int height) {
     if (width > 0 && height > 0) w->setFixedSize(width, height);
     else if (width > 0) w->setFixedWidth(width);
     else if (height > 0) w->setFixedHeight(height);
+}
+
+void mac_view_set_enabled(MacViewHandle view, int enabled) {
+    if (auto* w = static_cast<QWidget*>(view)) {
+        w->setEnabled(enabled != 0);
+    }
 }
 
 void mac_view_set_full_width(MacViewHandle view, int full_width) {
@@ -1667,7 +1674,7 @@ MacViewHandle mac_segmented_create(const char** items, int count, int selected, 
         if (items && items[i]) segs << QString::fromUtf8(items[i]);
     }
     auto* sc = new MacSegmentedControl(segs, dark != 0);
-    Q_UNUSED(selected);
+    sc->setSelectedIndex(selected);
     sc->setProperty("macCenter", true);
     if (cb) {
         QObject::connect(sc, &MacSegmentedControl::segmentChanged, sc, [cb, user_data](int idx, const QString&) {

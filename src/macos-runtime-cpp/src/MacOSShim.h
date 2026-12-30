@@ -63,6 +63,7 @@ void mac_view_bind_release(MacViewHandle view, MacCallback on_release, void* use
 void mac_view_add_subview(MacViewHandle parent, MacViewHandle child);
 void mac_view_set_frame(MacViewHandle view, int x, int y, int width, int height, int parent_height);
 void mac_view_set_frame_size(MacViewHandle view, int width, int height);
+void mac_view_set_enabled(MacViewHandle view, int enabled);
 void mac_view_set_full_width(MacViewHandle view, int full_width);
 
 MacViewHandle mac_splitview_create(int vertical);

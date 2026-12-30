@@ -392,6 +392,12 @@ public:
     }
     void setDarkMode(bool dark) { dark_ = dark; update(); }
     int activeIndex() const { return activeIndex_; }
+    void setSelectedIndex(int idx) {
+        int clamped = std::max(0, std::min(int(labels_.size()) - 1, idx));
+        activeIndex_ = clamped;
+        pillPos_ = double(clamped);
+        update();
+    }
 
 signals:
     void segmentChanged(int index, const QString& label);

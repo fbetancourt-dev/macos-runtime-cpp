@@ -1758,6 +1758,30 @@ MacViewHandle mac_datepicker_create(void) {
     return static_cast<MacViewHandle>(dp);
 }
 
+void mac_datepicker_set_epoch(MacViewHandle view, double epoch_sec) {
+    if (auto* dp = qobject_cast<QDateTimeEdit*>(static_cast<QWidget*>(view))) {
+        qint64 ms = qint64(epoch_sec * 1000.0);
+        if (std::abs(dp->dateTime().toMSecsSinceEpoch() - ms) > 500) {
+            QSignalBlocker blocker(dp);
+            dp->setDateTime(QDateTime::fromMSecsSinceEpoch(ms));
+        }
+    }
+}
+
+void mac_datepicker_set_callback(MacViewHandle view, MacDoubleCallback cb, void* user_data) {
+    auto* dp = qobject_cast<QDateTimeEdit*>(static_cast<QWidget*>(view));
+    if (!dp) return;
+    if (auto* old = dp->findChild<QObject*>("__mac_dp_cb", Qt::FindDirectChildrenOnly)) {
+        delete old;
+    }
+    if (!cb) return;
+    auto* holder = new QObject(dp);
+    holder->setObjectName("__mac_dp_cb");
+    QObject::connect(dp, &QDateTimeEdit::dateTimeChanged, holder, [cb, user_data](const QDateTime& dt) {
+        cb(double(dt.toMSecsSinceEpoch()) / 1000.0, user_data);
+    });
+}
+
 class ShimColorWell;
 class ShimMacColorPanel;
 static QPointer<ShimMacColorPanel> g_sharedColorPanel;
@@ -3157,6 +3181,12 @@ void mac_textfield_set_text(MacViewHandle view, const char* text) {
     }
 }
 
+void mac_textfield_set_masked(MacViewHandle view, int masked) {
+    if (auto* le = qobject_cast<QLineEdit*>(static_cast<QWidget*>(view))) {
+        le->setEchoMode(masked ? QLineEdit::Password : QLineEdit::Normal);
+    }
+}
+
 void mac_popup_set_items(MacViewHandle view, const char** items, int count) {
     if (auto* combo = qobject_cast<QComboBox*>(static_cast<QWidget*>(view))) {
         QSignalBlocker blocker(combo);
@@ -3194,6 +3224,31 @@ MacViewHandle mac_textview_create(const char* initial_text, const char* placehol
     if (placeholder) te->setPlaceholderText(QString::fromUtf8(placeholder));
     new OverlayScrollWatcher(te);
     return static_cast<MacViewHandle>(te);
+}
+
+void mac_textview_set_text(MacViewHandle view, const char* text) {
+    if (auto* te = qobject_cast<QTextEdit*>(static_cast<QWidget*>(view))) {
+        QString next = text ? QString::fromUtf8(text) : QString();
+        if (te->toPlainText() != next) {
+            QSignalBlocker blocker(te);
+            te->setPlainText(next);
+        }
+    }
+}
+
+void mac_textview_set_callback(MacViewHandle view, MacTextCallback cb, void* user_data) {
+    auto* te = qobject_cast<QTextEdit*>(static_cast<QWidget*>(view));
+    if (!te) return;
+    if (auto* old = te->findChild<QObject*>("__mac_tv_cb", Qt::FindDirectChildrenOnly)) {
+        delete old;
+    }
+    if (!cb) return;
+    auto* holder = new QObject(te);
+    holder->setObjectName("__mac_tv_cb");
+    QObject::connect(te, &QTextEdit::textChanged, holder, [te, cb, user_data]() {
+        QByteArray utf8 = te->toPlainText().toUtf8();
+        cb(utf8.constData(), user_data);
+    });
 }
 
 MacViewHandle mac_pathcontrol_create(const char* path, int dark) {

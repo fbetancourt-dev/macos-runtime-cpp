@@ -102,6 +102,8 @@ MacViewHandle mac_stepper_create(double min_val, double max_val, double value, M
 MacViewHandle mac_stepper_create_step(double min_val, double max_val, double value, double step, MacDoubleCallback cb, void* user_data);
 MacViewHandle mac_progress_create(double value, int indeterminate);
 MacViewHandle mac_datepicker_create(void);
+void mac_datepicker_set_epoch(MacViewHandle view, double epoch_sec);
+void mac_datepicker_set_callback(MacViewHandle view, MacDoubleCallback cb, void* user_data);
 MacViewHandle mac_colorwell_create(const char* hex_color, MacTextCallback cb, void* user_data);
 MacViewHandle mac_colorwell_create_ex(const char* hex_color, int supports_opacity, int expanded_style, MacTextCallback cb, void* user_data);
 void mac_colorwell_set_key(MacViewHandle well, int key);
@@ -124,10 +126,13 @@ MacViewHandle mac_image_sf_create(const char* symbol_name, int width, int height
 MacViewHandle mac_textfield_create(const char* placeholder, MacTextCallback cb, void* user_data);
 void mac_textfield_set_placeholder(MacViewHandle view, const char* placeholder);
 void mac_textfield_set_text(MacViewHandle view, const char* text);
+void mac_textfield_set_masked(MacViewHandle view, int masked);
 void mac_popup_set_items(MacViewHandle view, const char** items, int count);
 void mac_slider_set_value(MacViewHandle view, double min_val, double max_val, double value);
 void mac_progress_set_value(MacViewHandle view, double value);
 MacViewHandle mac_textview_create(const char* initial_text, const char* placeholder);
+void mac_textview_set_text(MacViewHandle view, const char* text);
+void mac_textview_set_callback(MacViewHandle view, MacTextCallback cb, void* user_data);
 MacViewHandle mac_pathcontrol_create(const char* path, int dark);
 MacViewHandle mac_levelindicator_create(int value, int max_val, int dark);
 MacViewHandle mac_chart_create(const char** labels, const double* values, int count, int dark);

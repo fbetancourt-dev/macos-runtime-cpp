@@ -183,6 +183,7 @@ void mac_button_update(MacViewHandle btn, const char* title, int btn_style, int 
 void mac_checkbox_update(MacViewHandle chk, const char* title, int checked, MacBoolCallback cb, void* user_data);
 void mac_textfield_update(MacViewHandle tf, const char* placeholder, const char* text, MacTextCallback cb, void* user_data);
 void mac_slider_update(MacViewHandle sl, double min_val, double max_val, double value, MacDoubleCallback cb, void* user_data);
+void mac_segmented_set_selected(MacViewHandle seg, int selected);
 void mac_color_view_set_color(MacViewHandle view, const char* hex_color);
 void mac_colorwell_update(MacViewHandle well, const char* hex_color, int supports_opacity, int style_mode, MacTextCallback cb, void* user_data);
 

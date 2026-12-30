@@ -392,11 +392,19 @@ public:
     }
     void setDarkMode(bool dark) { dark_ = dark; update(); }
     int activeIndex() const { return activeIndex_; }
-    void setSelectedIndex(int idx) {
+    void setSelectedIndex(int idx, bool animate = false) {
         int clamped = std::max(0, std::min(int(labels_.size()) - 1, idx));
+        if (clamped == activeIndex_) return;
         activeIndex_ = clamped;
-        pillPos_ = double(clamped);
-        update();
+        if (animate) {
+            slideAnim_->stop();
+            slideAnim_->setStartValue(pillPos_);
+            slideAnim_->setEndValue(double(clamped));
+            slideAnim_->start();
+        } else {
+            pillPos_ = double(clamped);
+            update();
+        }
     }
 
 signals:

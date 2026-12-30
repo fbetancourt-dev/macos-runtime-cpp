@@ -105,6 +105,7 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
             "QProgressBar { background: rgba(255,255,255,0.14); border: none; border-radius: 3px; min-height: 6px; max-height: 6px; }"
             "QProgressBar::chunk { background: %5; border-radius: 3px; }"
             "QSlider::groove:horizontal { background: rgba(255,255,255,0.16); height: 4px; border-radius: 2px; }"
+            "QSlider::horizontal { min-height: 24px; }"
             "QSlider::sub-page:horizontal { background: %5; height: 4px; border-radius: 2px; }"
             "QSlider::handle:horizontal { background: #ffffff; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
             "QHeaderView::section { background: rgba(255,255,255,0.04); color: #9ea8ba; border: none; border-right: 1px solid rgba(255,255,255,0.08); border-bottom: 1px solid rgba(255,255,255,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
@@ -148,6 +149,7 @@ static QString buildAppKitStyleSheet(bool dark, bool active = true) {
         "QProgressBar { background: rgba(0,0,0,0.12); border: none; border-radius: 3px; min-height: 6px; max-height: 6px; }"
         "QProgressBar::chunk { background: %5; border-radius: 3px; }"
         "QSlider::groove:horizontal { background: rgba(0,0,0,0.14); height: 4px; border-radius: 2px; }"
+        "QSlider::horizontal { min-height: 24px; }"
         "QSlider::sub-page:horizontal { background: %5; height: 4px; border-radius: 2px; }"
         "QSlider::handle:horizontal { background: #ffffff; border: 1px solid rgba(0,0,0,0.22); width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }"
         "QHeaderView::section { background: #f7f7f9; color: #6e6e73; border: none; border-right: 1px solid rgba(0,0,0,0.07); border-bottom: 1px solid rgba(0,0,0,0.10); padding: 4px 10px; font-size: 11px; font-weight: 600; }"
@@ -948,6 +950,30 @@ static QPixmap renderSFSymbol(const QString& sym, int w, int h, bool dark) {
         ip.setBrush(g);
         ip.drawPath(prism);
         ip.restore();
+    } else if (sym == "apple.logo") {
+        QColor fg(dark ? "#f5f5f7" : "#1d1d1f");
+        ip.setPen(Qt::NoPen);
+        ip.setBrush(fg);
+        double s = std::min(w, h) / 36.0;
+        ip.save();
+        ip.scale(s, s);
+        // Clean leaf + apple silhouette
+        QPainterPath leaf;
+        leaf.moveTo(18.5, 8.5);
+        leaf.cubicTo(18.5, 5.0, 21.5, 3.0, 24.0, 3.0);
+        leaf.cubicTo(24.0, 6.2, 21.2, 8.8, 18.5, 8.5);
+        ip.drawPath(leaf);
+        QPainterPath body;
+        body.moveTo(18.0, 10.5);
+        body.cubicTo(14.5, 9.5, 9.5, 11.0, 8.5, 17.0);
+        body.cubicTo(7.5, 23.0, 11.5, 31.5, 15.0, 31.5);
+        body.cubicTo(16.8, 31.5, 17.4, 30.3, 19.0, 30.3);
+        body.cubicTo(20.6, 30.3, 21.2, 31.5, 23.0, 31.5);
+        body.cubicTo(26.5, 31.5, 29.5, 24.5, 29.5, 22.0);
+        body.cubicTo(26.0, 20.5, 25.5, 15.5, 28.8, 13.5);
+        body.cubicTo(27.0, 10.8, 22.5, 9.5, 18.0, 10.5);
+        ip.drawPath(body);
+        ip.restore();
     } else {
         QColor fg(dark ? "#0a84ff" : "#007aff");
         ip.setPen(QPen(fg, 2.2));
@@ -1574,6 +1600,8 @@ void mac_box_add_view(MacViewHandle box, MacViewHandle child) {
 MacViewHandle mac_scrollview_create(MacViewHandle content) {
     auto* sa = new QScrollArea();
     sa->setWidgetResizable(true);
+    sa->setMinimumSize(360, 260);
+    sa->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     sa->setFrameShape(QFrame::NoFrame);
     sa->setStyleSheet("QScrollArea { background: transparent; border: none; } QScrollArea > QWidget > QWidget { background: transparent; }");
     if (auto* w = static_cast<QWidget*>(content)) {
@@ -1682,6 +1710,12 @@ MacViewHandle mac_segmented_create(const char** items, int count, int selected, 
         });
     }
     return static_cast<MacViewHandle>(sc);
+}
+
+void mac_segmented_set_selected(MacViewHandle seg, int selected) {
+    if (auto* sc = qobject_cast<MacSegmentedControl*>(static_cast<QWidget*>(seg))) {
+        sc->setSelectedIndex(selected, true);
+    }
 }
 
 MacViewHandle mac_popup_create(const char** items, int count, int selected, MacIndexCallback cb, void* user_data) {
@@ -3220,6 +3254,7 @@ void mac_progress_set_value(MacViewHandle view, double value) {
 
 MacViewHandle mac_textview_create(const char* initial_text, const char* placeholder) {
     auto* te = new QTextEdit();
+    te->setMinimumHeight(96);
     if (initial_text) te->setPlainText(QString::fromUtf8(initial_text));
     if (placeholder) te->setPlaceholderText(QString::fromUtf8(placeholder));
     new OverlayScrollWatcher(te);
